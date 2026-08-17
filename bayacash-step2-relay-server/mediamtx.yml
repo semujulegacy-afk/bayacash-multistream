@@ -1,0 +1,84 @@
+# mediamtx.yml — BayaCash relay ingest, Step 2 of the multistream blueprint.
+#
+# Decision: MediaMTX over nginx-rtmp (see DECISIONS.md for the full
+# write-up). Short version: single static binary, no build toolchain on
+# the VPS, YAML config instead of nginx's module-specific directive
+# syntax, and its HTTP auth + hook system does everything the blueprint's
+# "auth-on-connect hook" and "fan-out logic" checklist items need without
+# hand-rolling an RTMP server.
+#
+# This file only handles INGEST + AUTH + lifecycle hooks. The actual
+# fan-out to YouTube/Twitch/Facebook/Kick/TikTok/custom is done by ffmpeg
+# processes spawned by the auth-bridge (src/fanoutManager.js) in response
+# to the runOnReady/runOnNotReady hooks below — not by MediaMTX itself.
+# MediaMTX's own multi-output "record"/"playback" features aren't used.
+
+logLevel: info
+logDestinations: [stdout]
+
+# ── RTMP ingest ──────────────────────────────────────────────────────────
+rtmp: yes
+rtmpAddress: :1935
+# No RTMPS in the MVP — creators publish over plain RTMP on an internal
+# network path to the relay box; TLS termination for anything
+# public-facing (the /hooks endpoints, if ever exposed beyond localhost)
+# is handled at the reverse-proxy layer, not here. Revisit if creators
+# publish across the open internet from unmanaged networks and RTMP's lack
+# of transport encryption becomes a real concern (RTMPS support exists in
+# recent MediaMTX versions if so).
+rtmpEncryption: "no"
+
+# Every other protocol MediaMTX supports (RTSP, HLS, WebRTC, SRT) is left
+# at its default (mostly on) but unused by this deployment — nothing
+# points a viewer at this box directly. Harmless to leave enabled; lock
+# them down at the firewall/security-group level if that default ever
+# becomes a concern (see DEPLOY.md's "Secrets handling on the relay box").
+
+# ── Auth: gate every publish attempt through the backend ────────────────
+authMethod: http
+authHTTPAddress: http://127.0.0.1:8081/hooks/auth
+# Only gate publish — reads aren't public-facing in this MVP (see
+# src/server.js's handleAuthHook comment), so don't make the backend pay
+# for auth calls MediaMTX would otherwise make for API/metrics/playback
+# actions too.
+authHTTPExclude:
+  - action: read
+  - action: playback
+  - action: api
+  - action: metrics
+  - action: pprof
+
+# ── Path config: everything under live/ is a creator's ingest path ──────
+pathDefaults:
+  # Fired once the stream is actually flowing (not just TCP-connected —
+  # MediaMTX has received a usable media description). This is what tells
+  # the auth-bridge to start fan-out. %-style MediaMTX variable
+  # substitution isn't used here; these are shell env vars MediaMTX sets
+  # when it runs the command (MTX_PATH, MTX_QUERY — see hooks docs).
+  runOnReady: >-
+    curl -s -X GET
+    "http://127.0.0.1:8081/hooks/ready?path=$MTX_PATH&query=$MTX_QUERY"
+  runOnReadyRestart: no
+
+  # Fired when the publisher disconnects (or the stream otherwise stops
+  # being available). Tells the auth-bridge to tear down fan-out.
+  runOnNotReady: >-
+    curl -s -X GET
+    "http://127.0.0.1:8081/hooks/notready?path=$MTX_PATH&query=$MTX_QUERY"
+
+paths:
+  # Regex path: matches live/{anything}, i.e. live/{username}. MediaMTX
+  # creates these on demand as publishers connect — no per-creator config
+  # needed on this side, the backend is the source of truth for who's
+  # allowed to publish (enforced via authHTTPAddress above).
+  "~^live/.+$":
+    source: publisher
+
+# NOTE ON THE MEDIAMTX VERSION-NAMING CHANGE: recent MediaMTX releases
+# renamed runOnReady -> runOnAvailable and runOnNotReady -> runOnUnavailable
+# (see bluenviron/mediamtx#5957). This file uses the long-stable names,
+# which are still supported as of the version pinned in Dockerfile/DEPLOY.md.
+# If upgrading MediaMTX, check its changelog for whether the old names have
+# been removed (not just deprecated) and rename here + nowhere else — the
+# auth-bridge's own routes (/hooks/ready, /hooks/notready) don't need to
+# change either way, since MediaMTX just calls whatever URL is configured.

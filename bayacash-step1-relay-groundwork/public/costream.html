@@ -1,0 +1,1415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#000000">
+
+<!-- Open Graph — unfurls when this /co/:slug link is pasted into
+     Kick/YouTube/Twitch/Discord/WhatsApp/Facebook. Uses creator A's own
+     banner endpoint (routes/assets.js has no "pair" banner concept) — good
+     enough for a link preview, refined per-slug art is a later nice-to-have. -->
+<meta property="og:type"        content="website">
+<meta property="og:title"       id="og-title"       content="Split a tip on BayaCash">
+<meta property="og:description" content="Tap to split a tip between two creators — stream keeps playing">
+<meta property="og:image"       id="og-image"       content="/api/assets/og-banner/unknown">
+<meta property="og:url"         id="og-url"         content="">
+
+<title id="page-title">Split tip — BayaCash</title>
+
+<!-- Stripe.js — required to actually collect card details client-side and
+     confirm the PaymentIntent the backend creates. Safe to load unconditionally:
+     it's a no-op until Stripe(publishableKey) is called with a real key. -->
+<script src="https://js.stripe.com/v3/"></script>
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+
+html,body{
+  height:100%;
+  background:#000;
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  overflow:hidden;
+}
+
+/* ── Simulated stream backdrop ── */
+.stream-bg{
+  position:fixed;
+  inset:0;
+  background:linear-gradient(160deg,#0d0d0d 0%,#1a1a1a 100%);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  z-index:0;
+}
+
+.stream-placeholder{
+  text-align:center;
+  color:rgba(255,255,255,0.15);
+  font-size:0.85rem;
+  letter-spacing:0.05em;
+  pointer-events:none;
+  user-select:none;
+}
+
+.live-dot{
+  display:inline-block;
+  width:8px;height:8px;
+  border-radius:50%;
+  background:#FF4444;
+  margin-right:6px;
+  animation:pulse 1.5s infinite;
+}
+
+@keyframes pulse{
+  0%,100%{opacity:1;transform:scale(1);}
+  50%{opacity:0.5;transform:scale(0.8);}
+}
+
+/* ── Bottom sheet ── */
+.sheet-overlay{
+  position:fixed;
+  inset:0;
+  background:rgba(0,0,0,0.55);
+  backdrop-filter:blur(2px);
+  z-index:10;
+  display:flex;
+  align-items:flex-end;
+  justify-content:center;
+}
+
+.sheet{
+  width:100%;
+  max-width:480px;
+  background:#111;
+  border-radius:24px 24px 0 0;
+  padding:0 0 env(safe-area-inset-bottom,16px);
+  max-height:92vh;
+  overflow-y:auto;
+  transform:translateY(0);
+  animation:slideUp 0.32s cubic-bezier(0.32,0.72,0,1);
+  position:relative;
+}
+
+@keyframes slideUp{
+  from{transform:translateY(100%);}
+  to{transform:translateY(0);}
+}
+
+.sheet-handle{
+  width:36px;height:4px;
+  background:rgba(255,255,255,0.2);
+  border-radius:2px;
+  margin:12px auto 0;
+}
+
+.sheet-head{
+  padding:16px 20px 0;
+  display:flex;
+  align-items:center;
+  gap:10px;
+}
+
+.pair-avatars{
+  display:flex;
+  flex-shrink:0;
+}
+
+.creator-avatar{
+  width:40px;height:40px;
+  border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-size:1.05rem;font-weight:800;color:#fff;
+  border:2px solid #111;
+  flex-shrink:0;
+}
+
+.creator-avatar.a{background:linear-gradient(135deg,#FF8C42,#FF4E4E);}
+.creator-avatar.b{background:linear-gradient(135deg,#5B8CFF,#8C4EFF);margin-left:-12px;}
+
+.creator-info h2{
+  font-size:0.98rem;font-weight:700;color:#fff;
+  line-height:1.3;
+}
+
+.creator-info p{
+  font-size:0.78rem;color:rgba(255,255,255,0.45);margin-top:2px;
+}
+
+.live-badge{
+  margin-left:auto;
+  background:#FF4444;
+  color:#fff;
+  font-size:0.65rem;
+  font-weight:800;
+  letter-spacing:0.06em;
+  padding:3px 8px;
+  border-radius:4px;
+  flex-shrink:0;
+  align-self:flex-start;
+}
+
+.section-label{
+  font-size:0.72rem;
+  font-weight:700;
+  letter-spacing:0.08em;
+  color:rgba(255,255,255,0.35);
+  text-transform:uppercase;
+  padding:20px 20px 10px;
+}
+
+.split-card{
+  margin:0 16px;
+  background:rgba(255,255,255,0.04);
+  border:1.5px solid rgba(255,255,255,0.08);
+  border-radius:18px;
+  padding:16px 16px 14px;
+}
+
+.split-heads{
+  display:flex;
+  justify-content:space-between;
+  align-items:flex-start;
+  margin-bottom:14px;
+}
+
+.split-head{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:6px;
+  width:38%;
+}
+
+.split-head .creator-avatar{margin-left:0;}
+
+.split-head-name{
+  font-size:0.78rem;
+  font-weight:700;
+  color:#fff;
+  text-align:center;
+  line-height:1.25;
+  word-break:break-word;
+}
+
+.split-head-pct{
+  font-size:1.05rem;
+  font-weight:900;
+  letter-spacing:-0.01em;
+}
+
+.split-head.a .split-head-pct{color:#FF8C42;}
+.split-head.b .split-head-pct{color:#8C7CFF;}
+
+.split-head-amount{
+  font-size:0.72rem;
+  color:rgba(255,255,255,0.4);
+  min-height:1em;
+}
+
+.split-slider-wrap{padding:0 2px;}
+
+.split-slider{
+  -webkit-appearance:none;
+  appearance:none;
+  width:100%;
+  height:8px;
+  border-radius:999px;
+  outline:none;
+  cursor:pointer;
+}
+
+.split-slider::-webkit-slider-thumb{
+  -webkit-appearance:none;
+  appearance:none;
+  width:26px;height:26px;
+  border-radius:50%;
+  background:#fff;
+  border:4px solid #0d0d0d;
+  box-shadow:0 2px 8px rgba(0,0,0,0.4);
+  cursor:grab;
+  margin-top:-1px;
+}
+
+.split-slider::-webkit-slider-thumb:active{cursor:grabbing;transform:scale(1.08);}
+
+.split-slider::-moz-range-thumb{
+  width:22px;height:22px;
+  border-radius:50%;
+  background:#fff;
+  border:4px solid #0d0d0d;
+  box-shadow:0 2px 8px rgba(0,0,0,0.4);
+  cursor:grab;
+}
+
+.split-slider::-moz-range-track{
+  height:8px;
+  border-radius:999px;
+  background:transparent;
+}
+
+.split-presets{
+  display:flex;
+  gap:8px;
+  margin-top:12px;
+}
+
+.split-preset-btn{
+  flex:1;
+  background:rgba(255,255,255,0.06);
+  border:1.5px solid rgba(255,255,255,0.08);
+  border-radius:10px;
+  padding:7px 0;
+  color:rgba(255,255,255,0.6);
+  font-size:0.76rem;
+  font-weight:700;
+  cursor:pointer;
+}
+
+.split-preset-btn.active{
+  background:rgba(255,140,66,0.14);
+  border-color:#FF8C42;
+  color:#fff;
+}
+
+.gift-grid{
+  display:grid;
+  grid-template-columns:repeat(2,1fr);
+  gap:12px;
+  padding:0 16px;
+}
+
+.gift-btn{
+  background:#111;
+  border:1.5px solid rgba(255,255,255,0.08);
+  border-radius:20px;
+  padding:16px 12px 14px;
+  cursor:pointer;
+  text-align:center;
+  outline:none;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  transition:transform 0.12s, border-color 0.12s;
+}
+
+.gift-btn:active{transform:scale(0.97);}
+
+.gift-btn.selected{
+  border-color:var(--gift-accent, #FF8C42);
+  box-shadow:0 0 0 1.5px var(--gift-accent, #FF8C42);
+}
+
+.gift-img-wrap{
+  position:relative;
+  width:72px;
+  height:72px;
+  margin:0 auto 10px;
+  border-radius:50%;
+  flex-shrink:0;
+}
+
+.gift-img{
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  border-radius:50%;
+  display:block;
+  transition:transform 0.25s cubic-bezier(0.34,1.56,0.64,1);
+}
+
+.gift-img-wrap.popped .gift-img{transform:scale(1.15);}
+
+.gift-name{
+  font-size:0.8rem;
+  color:#fff;
+  font-weight:700;
+  text-transform:uppercase;
+  letter-spacing:0.02em;
+  line-height:1.25;
+  margin-bottom:4px;
+}
+
+.gift-price{
+  font-size:0.78rem;
+  color:rgba(255,255,255,0.6);
+  font-weight:600;
+}
+
+.gift-screen-flash{
+  position:fixed;
+  inset:0;
+  pointer-events:none;
+  z-index:40;
+  opacity:0;
+  background:radial-gradient(circle at 50% 65%, var(--flash-color, #FF8C42) 0%, transparent 60%);
+}
+
+.gift-screen-flash.active{animation:screenFlash 0.5s ease-out;}
+
+@keyframes screenFlash{
+  0%{opacity:0;}
+  15%{opacity:0.35;}
+  100%{opacity:0;}
+}
+
+.custom-row{
+  padding:14px 16px 0;
+  display:flex;
+  gap:10px;
+  align-items:center;
+}
+
+.custom-input-wrap{flex:1;position:relative;}
+
+.custom-currency{
+  position:absolute;
+  left:12px;top:50%;
+  transform:translateY(-50%);
+  color:rgba(255,255,255,0.4);
+  font-size:0.85rem;
+  font-weight:700;
+  pointer-events:none;
+}
+
+.custom-input{
+  width:100%;
+  background:rgba(255,255,255,0.07);
+  border:1.5px solid rgba(255,255,255,0.12);
+  border-radius:12px;
+  padding:12px 12px 12px 48px;
+  color:#fff;
+  font-size:1rem;
+  font-weight:600;
+  outline:none;
+}
+
+.custom-input:focus{border-color:#FF8C42;}
+.custom-input::placeholder{color:rgba(255,255,255,0.2);}
+
+.fan-name-row{padding:14px 16px 0;}
+
+.fan-name-input{
+  width:100%;
+  background:rgba(255,255,255,0.07);
+  border:1.5px solid rgba(255,255,255,0.12);
+  border-radius:12px;
+  padding:12px 14px;
+  color:#fff;
+  font-size:0.95rem;
+  outline:none;
+}
+
+.fan-name-input:focus{border-color:#FF8C42;}
+.fan-name-input::placeholder{color:rgba(255,255,255,0.2);}
+
+.method-list{
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  padding:0 16px;
+}
+
+.method-btn{
+  background:rgba(255,255,255,0.06);
+  border:1.5px solid rgba(255,255,255,0.08);
+  border-radius:14px;
+  padding:14px 16px;
+  display:flex;
+  align-items:center;
+  gap:12px;
+  cursor:pointer;
+  transition:all 0.15s;
+  outline:none;
+  width:100%;
+  text-align:left;
+}
+
+.method-btn.selected{
+  background:rgba(255,140,66,0.12);
+  border-color:#FF8C42;
+}
+
+.method-icon{font-size:1.4rem;flex-shrink:0;}
+.method-info{flex:1;}
+.method-name{font-size:0.9rem;font-weight:700;color:#fff;}
+.method-desc{font-size:0.73rem;color:rgba(255,255,255,0.4);margin-top:2px;}
+
+.method-check{
+  width:20px;height:20px;
+  border-radius:50%;
+  border:2px solid rgba(255,255,255,0.2);
+  flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;
+  font-size:0.7rem;
+  color:transparent;
+  transition:all 0.15s;
+}
+
+.method-btn.selected .method-check{
+  background:#FF8C42;
+  border-color:#FF8C42;
+  color:#fff;
+}
+
+.phone-row{padding:10px 16px 0;display:none;}
+.phone-row.visible{display:block;}
+
+.phone-input{
+  width:100%;
+  background:rgba(255,255,255,0.07);
+  border:1.5px solid rgba(255,255,255,0.12);
+  border-radius:12px;
+  padding:12px 14px;
+  color:#fff;
+  font-size:0.95rem;
+  outline:none;
+}
+
+.phone-input:focus{border-color:#FF8C42;}
+.phone-input::placeholder{color:rgba(255,255,255,0.2);}
+
+.coin-row{padding:10px 16px 0;display:none;}
+.coin-row.visible{display:block;}
+
+.coin-select{
+  width:100%;
+  background:rgba(255,255,255,0.07);
+  border:1.5px solid rgba(255,255,255,0.12);
+  border-radius:12px;
+  padding:12px 14px;
+  color:#fff;
+  font-size:0.95rem;
+  outline:none;
+}
+
+.coin-select:focus{border-color:#FF8C42;}
+
+.card-row{padding:10px 16px 0;display:none;}
+.card-row.visible{display:block;}
+
+.card-element-wrap{
+  background:rgba(255,255,255,0.07);
+  border:1.5px solid rgba(255,255,255,0.12);
+  border-radius:12px;
+  padding:14px;
+  transition:border-color 0.15s;
+}
+
+.card-element-wrap.StripeElement--focus{border-color:#FF8C42;}
+.card-element-wrap.StripeElement--invalid{border-color:#FF5A5A;}
+
+.card-element-error{
+  color:#FF8080;
+  font-size:0.78rem;
+  margin-top:6px;
+  min-height:1em;
+}
+
+#crypto-pay-state{display:none;padding:28px 20px 32px;text-align:center;}
+.crypto-pay-note{color:rgba(255,255,255,0.5);font-size:0.85rem;margin-bottom:18px;}
+.crypto-pay-amount{font-size:1.3rem;font-weight:800;color:#fff;margin-bottom:4px;}
+.crypto-pay-fee-note{color:rgba(255,255,255,0.35);font-size:0.75rem;margin-bottom:18px;}
+
+.crypto-address-box{
+  background:rgba(255,255,255,0.06);
+  border:1.5px solid rgba(255,255,255,0.12);
+  border-radius:12px;
+  padding:14px;
+  font-family:monospace;
+  font-size:0.8rem;
+  color:#fff;
+  word-break:break-all;
+  margin-bottom:12px;
+}
+
+.crypto-copy-btn{
+  width:100%;
+  padding:12px;
+  background:rgba(255,140,66,0.15);
+  border:1.5px solid #FF8C42;
+  border-radius:12px;
+  color:#FF8C42;
+  font-weight:700;
+  font-size:0.85rem;
+  cursor:pointer;
+  margin-bottom:20px;
+}
+
+.crypto-pending-dot{
+  display:inline-block;
+  width:8px;height:8px;
+  border-radius:50%;
+  background:#FF8C42;
+  margin-right:6px;
+  animation:pulse 1.5s infinite;
+}
+
+.fee-summary{
+  margin:16px 16px 0;
+  background:rgba(255,255,255,0.04);
+  border-radius:12px;
+  padding:12px 14px;
+  display:none;
+}
+
+.fee-summary.visible{display:block;}
+
+.fee-row{
+  display:flex;
+  justify-content:space-between;
+  font-size:0.8rem;
+  color:rgba(255,255,255,0.5);
+  margin-bottom:6px;
+}
+
+.fee-row:last-child{margin-bottom:0;}
+
+.fee-row.total{
+  color:#fff;
+  font-weight:700;
+  font-size:0.9rem;
+  padding-top:8px;
+  border-top:1px solid rgba(255,255,255,0.08);
+  margin-top:6px;
+}
+
+.fee-row span:last-child{color:#FF8C42;}
+.fee-row.total span:last-child{color:#FF8C42;}
+
+.fee-divider{
+  height:1px;
+  background:rgba(255,255,255,0.08);
+  margin:8px 0;
+}
+
+.pay-wrap{padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));}
+
+.pay-btn{
+  width:100%;
+  padding:16px;
+  background:linear-gradient(135deg,#FF8C42,#FF4E4E);
+  border:none;
+  border-radius:16px;
+  color:#fff;
+  font-size:1rem;
+  font-weight:800;
+  letter-spacing:0.02em;
+  cursor:pointer;
+  position:relative;
+  overflow:hidden;
+  transition:opacity 0.15s,transform 0.1s;
+}
+
+.pay-btn:active{transform:scale(0.98);opacity:0.9;}
+.pay-btn:disabled{opacity:0.4;cursor:not-allowed;}
+
+.pay-btn .shimmer{
+  position:absolute;
+  top:0;left:-100%;
+  width:60%;height:100%;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,0.2),transparent);
+  animation:shimmer 2s infinite;
+}
+
+@keyframes shimmer{
+  0%{left:-100%;}
+  100%{left:200%;}
+}
+
+#loading-state{
+  text-align:center;
+  padding:48px 20px;
+  color:rgba(255,255,255,0.4);
+  font-size:0.9rem;
+  display:none;
+}
+
+#success-state{display:none;padding:32px 20px 32px;text-align:center;}
+
+.success-emoji{
+  font-size:4rem;
+  display:block;
+  margin-bottom:16px;
+  animation:popIn 0.4s cubic-bezier(0.34,1.56,0.64,1);
+}
+
+@keyframes popIn{
+  from{transform:scale(0);opacity:0;}
+  to{transform:scale(1);opacity:1;}
+}
+
+.success-title{font-size:1.4rem;font-weight:800;color:#fff;margin-bottom:8px;}
+.success-sub{font-size:0.9rem;color:rgba(255,255,255,0.5);line-height:1.5;}
+.success-amount{font-size:2rem;font-weight:900;color:#FF8C42;margin:16px 0;display:block;}
+
+.success-split-breakdown{
+  display:flex;
+  justify-content:center;
+  gap:24px;
+  margin:4px 0 18px;
+}
+
+.success-split-item{text-align:center;}
+.success-split-item .amt{font-size:1.05rem;font-weight:800;color:#fff;}
+.success-split-item .who{font-size:0.72rem;color:rgba(255,255,255,0.45);margin-top:2px;}
+
+.confetti-burst{position:fixed;inset:0;pointer-events:none;z-index:999;}
+
+#error-banner{
+  margin:0 16px;
+  background:rgba(255,80,80,0.12);
+  border:1px solid rgba(255,80,80,0.3);
+  border-radius:10px;
+  padding:10px 14px;
+  font-size:0.82rem;
+  color:#FF8080;
+  display:none;
+}
+
+.particle{
+  position:fixed;
+  pointer-events:none;
+  z-index:999;
+  font-size:1.4rem;
+  animation:fall linear forwards;
+}
+
+@keyframes fall{
+  0%{transform:translateY(-20px) rotate(0deg);opacity:1;}
+  100%{transform:translateY(110vh) rotate(720deg);opacity:0;}
+}
+</style>
+</head>
+<body>
+
+<div class="stream-bg">
+  <div class="stream-placeholder">
+    <span class="live-dot"></span>STREAM LIVE
+  </div>
+</div>
+
+<div class="confetti-burst" id="confetti"></div>
+
+<div class="gift-screen-flash" id="gift-screen-flash"></div>
+
+<div class="sheet-overlay">
+  <div class="sheet" id="main-sheet">
+    <div class="sheet-handle"></div>
+
+    <div id="loading-state">Loading co-stream...</div>
+
+    <div id="success-state">
+      <span class="success-emoji" id="success-emoji">🎉</span>
+      <div class="success-title" id="success-title">Tip sent!</div>
+      <span class="success-amount" id="success-amount"></span>
+      <div class="success-split-breakdown" id="success-split-breakdown"></div>
+      <div class="success-sub" id="success-sub"></div>
+    </div>
+
+    <div id="crypto-pay-state">
+      <span class="success-emoji">₿</span>
+      <div class="success-title"><span class="crypto-pending-dot"></span>Send this exact amount</div>
+      <div class="crypto-pay-amount" id="crypto-pay-amount">—</div>
+      <div class="crypto-pay-fee-note" id="crypto-pay-fee-note"></div>
+      <div class="crypto-address-box" id="crypto-pay-address">—</div>
+      <button class="crypto-copy-btn" id="crypto-copy-btn" type="button">Copy address</button>
+      <div class="crypto-pay-note" id="crypto-pay-note"></div>
+    </div>
+
+    <div id="tip-form">
+
+      <div class="sheet-head">
+        <div class="pair-avatars">
+          <div class="creator-avatar a" id="head-avatar-a">?</div>
+          <div class="creator-avatar b" id="head-avatar-b">?</div>
+        </div>
+        <div class="creator-info">
+          <h2 id="creator-names">Loading...</h2>
+          <p id="creator-sub">BayaCash · split tip</p>
+        </div>
+        <div class="live-badge">LIVE</div>
+      </div>
+
+      <div id="error-banner"></div>
+
+      <div class="section-label">Paying from</div>
+      <div class="custom-row">
+        <select class="custom-input" id="fan-country" style="width:100%"></select>
+      </div>
+
+      <div class="section-label">Split the tip</div>
+      <div class="split-card">
+        <div class="split-heads">
+          <div class="split-head a">
+            <div class="creator-avatar a" id="split-avatar-a">?</div>
+            <div class="split-head-name" id="split-name-a">—</div>
+            <div class="split-head-pct" id="split-pct-a">50%</div>
+            <div class="split-head-amount" id="split-amount-a"></div>
+          </div>
+          <div class="split-head b">
+            <div class="creator-avatar b" id="split-avatar-b" style="margin-left:0">?</div>
+            <div class="split-head-name" id="split-name-b">—</div>
+            <div class="split-head-pct" id="split-pct-b">50%</div>
+            <div class="split-head-amount" id="split-amount-b"></div>
+          </div>
+        </div>
+        <div class="split-slider-wrap">
+          <input type="range" class="split-slider" id="split-slider" min="5" max="95" step="1" value="50">
+        </div>
+        <div class="split-presets">
+          <button class="split-preset-btn" type="button" data-pct="25">25/75</button>
+          <button class="split-preset-btn active" type="button" data-pct="50">50/50</button>
+          <button class="split-preset-btn" type="button" data-pct="75">75/25</button>
+        </div>
+      </div>
+
+      <div class="section-label">Send a gift</div>
+      <div class="gift-grid" id="gift-grid"></div>
+
+      <div class="section-label">Or enter amount</div>
+      <div class="custom-row">
+        <div class="custom-input-wrap">
+          <span class="custom-currency" id="currency-symbol">UGX</span>
+          <input class="custom-input" type="number" id="custom-amount"
+            placeholder="0" min="100" inputmode="decimal">
+        </div>
+      </div>
+
+      <div class="section-label">Your name (shown on stream)</div>
+      <div class="fan-name-row">
+        <input class="fan-name-input" type="text" id="fan-name"
+          placeholder="Anonymous fan" maxlength="40">
+      </div>
+
+      <div class="section-label">Pay with</div>
+      <div class="method-list" id="method-list"></div>
+
+      <div class="phone-row" id="phone-row">
+        <input class="phone-input" type="tel" id="phone-input"
+          placeholder="+256 7XX XXX XXX" inputmode="tel">
+      </div>
+
+      <div class="coin-row" id="coin-row">
+        <select class="coin-select" id="coin-select">
+          <option value="">Choose a coin…</option>
+        </select>
+      </div>
+
+      <div class="card-row" id="card-row">
+        <div class="card-element-wrap" id="card-element"><!-- Stripe mounts here --></div>
+        <div class="card-element-error" id="card-element-error"></div>
+      </div>
+
+      <div class="fee-summary" id="fee-summary">
+        <div class="fee-row"><span>Tip amount</span><span id="fee-tip">—</span></div>
+        <div class="fee-row"><span>Processing fee</span><span id="fee-network">—</span></div>
+        <div class="fee-row total"><span>You pay</span><span id="fee-total">—</span></div>
+        <div class="fee-divider"></div>
+        <div class="fee-row"><span id="fee-split-label-a">Creator A gets</span><span id="fee-split-a">—</span></div>
+        <div class="fee-row"><span id="fee-split-label-b">Creator B gets</span><span id="fee-split-b">—</span></div>
+      </div>
+
+      <div class="pay-wrap">
+        <button class="pay-btn" id="pay-btn" disabled>
+          <span class="shimmer"></span>
+          <span id="pay-btn-text">Select a gift or enter amount</span>
+        </button>
+      </div>
+
+    </div><!-- /tip-form -->
+  </div>
+</div>
+
+<script>
+const API = window.location.origin;
+const params = new URLSearchParams(window.location.search);
+// Accepts either /costream.html?slug=xxxx or the pretty /co/xxxx URL that
+// server.js rewrites to this file with the slug still in the path.
+const slug = params.get('slug') || window.location.pathname.split('/').filter(Boolean).pop();
+
+// ── Gift catalog — priced server-side by services/giftCatalog.js via
+// GET /api/checkout/co/:slug/gifts, same trust model as checkout.html:
+// this array is display-only, the real price is re-verified at
+// /co/:slug/process-tip regardless of what's sent from here. ──────────────
+let GIFT_CATALOG = [];
+
+const METHOD_CONFIG = {
+  MOBILE_MONEY:   { icon:'📱', name:'Mobile Money',   desc:'MTN MoMo · Airtel Money · M-Pesa', needsPhone:true  },
+  CARD:           { icon:'💳', name:'Card',            desc:'Visa · Mastercard · any card',     needsPhone:false },
+  PIX:            { icon:'⚡', name:'Pix',             desc:'Instant Brazil transfer',           needsPhone:false },
+  LOCAL_WALLET:   { icon:'📲', name:'Local Wallet',   desc:'GCash · OVO · GoPay · PayNow',     needsPhone:false },
+  LOCAL_TRANSFER: { icon:'🏦', name:'Bank Transfer',  desc:'EFT · Capitec · SnapScan',         needsPhone:false },
+  CRYPTO:         { icon:'🪙', name:'Crypto',         desc:'BTC · ETH · USDT · any coin',      needsPhone:false, needsCoin:true },
+};
+
+const FALLBACK_COINS = ['btc','eth','usdttrc20','usdterc20','ltc','bnb','sol','xrp','doge','ada'];
+
+const FAN_COUNTRIES = [
+  ['UG','Uganda'], ['KE','Kenya'], ['TZ','Tanzania'], ['RW','Rwanda'],
+  ['MZ','Mozambique'], ['MW','Malawi'], ['ZM','Zambia'], ['ZW','Zimbabwe'],
+  ['GH','Ghana'], ['SN','Senegal'], ['CI',"Côte d'Ivoire"], ['TG','Togo'],
+  ['BJ','Benin'], ['CM','Cameroon'], ['CD','DR Congo'], ['CG','Congo'],
+  ['GA','Gabon'], ['AO','Angola'], ['MG','Madagascar'],
+  ['NG','Nigeria'], ['ZA','South Africa'],
+  ['BR','Brazil'], ['MX','Mexico'], ['CO','Colombia'], ['AR','Argentina'],
+  ['CL','Chile'], ['PE','Peru'],
+  ['ID','Indonesia'], ['PH','Philippines'], ['MY','Malaysia'], ['TH','Thailand'],
+  ['VN','Vietnam'], ['SG','Singapore'],
+  ['US','United States'], ['GB','United Kingdom'], ['CA','Canada'],
+  ['AU','Australia'], ['EG','Egypt'],
+  ['DE','Germany'], ['FR','France'], ['ES','Spain'], ['IT','Italy'],
+  ['NL','Netherlands'], ['IE','Ireland'], ['PT','Portugal'],
+];
+
+// ── State ─────────────────────────────────────────────────────────────────
+let coStream = null;      // { slug, creatorA:{username,region}, creatorB:{...}, country, currency, defaultSplitPercent }
+let selectedGift = null;
+let selectedMethod = null;
+let lastQuote = null;
+let currency = 'UGX';
+let fanCountry = null;
+let splitPercent = 50;    // creator A's share — mirrors #split-slider
+
+let stripe = null;
+let cardElement = null;
+
+// ── Boot ──────────────────────────────────────────────────────────────────
+async function boot() {
+  if (!slug) {
+    showError('No co-stream link specified.');
+    return;
+  }
+
+  showLoading(true);
+
+  try {
+    const res = await fetch(`${API}/api/checkout/co/${encodeURIComponent(slug)}/config`);
+    const data = await res.json();
+    if (!data.success) throw new Error(data.message || 'Co-stream link not found.');
+
+    coStream = data;
+    currency = data.currency;
+    // GET /co/:slug/config returns the shared currency/country at the TOP
+    // level (creatorA/creatorB only carry {username, region} — see
+    // routes/checkout.js) — reading data.creatorA.country here would always
+    // be undefined and silently default fanCountry to nothing.
+    fanCountry = data.country;
+    splitPercent = Number(data.defaultSplitPercent) || 50;
+
+    // "Paying from" — creator A's country listed first and preselected.
+    const countrySelect = document.getElementById('fan-country');
+    const rest = FAN_COUNTRIES.filter(([code]) => code !== fanCountry)
+      .sort((a, b) => a[1].localeCompare(b[1]));
+    const ordered = FAN_COUNTRIES.some(([code]) => code === fanCountry)
+      ? [FAN_COUNTRIES.find(([code]) => code === fanCountry), ...rest]
+      : [...rest];
+    countrySelect.innerHTML = ordered.map(([code, label]) =>
+      `<option value="${code}" ${code === fanCountry ? 'selected' : ''}>${label}</option>`
+    ).join('');
+    countrySelect.addEventListener('change', onFanCountryChange);
+
+    try {
+      const giftRes = await fetch(`${API}/api/checkout/co/${encodeURIComponent(slug)}/gifts?country=${encodeURIComponent(fanCountry)}`);
+      const giftData = await giftRes.json();
+      if (giftData.success) {
+        GIFT_CATALOG = giftData.gifts;
+        currency = giftData.currency;
+      }
+    } catch (giftErr) {
+      console.warn('[costream] Gift catalog fetch failed:', giftErr.message);
+    }
+
+    document.getElementById('og-title').content = `Split a tip between @${data.creatorA.username} and @${data.creatorB.username}`;
+    document.getElementById('og-image').content = `${API}/api/assets/og-banner/${data.creatorA.username}`;
+    document.getElementById('og-url').content = window.location.href;
+    document.title = `Tip @${data.creatorA.username} + @${data.creatorB.username} — BayaCash`;
+
+    // Header
+    document.getElementById('creator-names').textContent = `@${data.creatorA.username} + @${data.creatorB.username}`;
+    document.getElementById('creator-sub').textContent = `${currency} · split tip`;
+    for (const which of ['a', 'b']) {
+      const initial = data['creator' + which.toUpperCase()].username.charAt(0).toUpperCase();
+      document.getElementById(`head-avatar-${which}`).textContent = initial;
+      document.getElementById(`split-avatar-${which}`).textContent = initial;
+      document.getElementById(`split-name-${which}`).textContent = `@${data['creator' + which.toUpperCase()].username}`;
+    }
+    document.getElementById('fee-split-label-a').textContent = `@${data.creatorA.username} gets`;
+    document.getElementById('fee-split-label-b').textContent = `@${data.creatorB.username} gets`;
+    document.getElementById('currency-symbol').textContent = currency;
+
+    initSplitSlider();
+    renderGifts();
+    renderMethods(data.supportedMethods || ['CARD']);
+
+    if ((data.supportedMethods || []).includes('CRYPTO')) loadCoins();
+    if ((data.supportedMethods || []).includes('CARD')) initStripeElements(data.stripePublishableKey);
+
+  } catch (err) {
+    showError(err.message);
+  } finally {
+    showLoading(false);
+  }
+}
+
+// ── Split slider ──────────────────────────────────────────────────────────
+function initSplitSlider() {
+  const slider = document.getElementById('split-slider');
+  slider.min = coStream.minSplitPercent ?? 5;
+  slider.max = coStream.maxSplitPercent ?? 95;
+  slider.value = splitPercent;
+  updateSplitVisual();
+
+  slider.addEventListener('input', () => {
+    splitPercent = Number(slider.value);
+    document.querySelectorAll('.split-preset-btn').forEach(b => b.classList.remove('active'));
+    updateSplitVisual();
+    refreshQuote();
+  });
+
+  document.querySelectorAll('.split-preset-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      splitPercent = Number(btn.dataset.pct);
+      slider.value = splitPercent;
+      document.querySelectorAll('.split-preset-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      updateSplitVisual();
+      refreshQuote();
+    });
+  });
+}
+
+function updateSplitVisual() {
+  const slider = document.getElementById('split-slider');
+  const pct = splitPercent;
+  slider.style.background =
+    `linear-gradient(to right, #FF8C42 0%, #FF4E4E ${pct}%, #8C4EFF ${pct}%, #5B8CFF 100%)`;
+  document.getElementById('split-pct-a').textContent = `${pct}%`;
+  document.getElementById('split-pct-b').textContent = `${100 - pct}%`;
+}
+
+// ── Fan country change — re-resolve currency/methods and re-quote ────────
+async function onFanCountryChange(event) {
+  fanCountry = event.target.value;
+
+  try {
+    const giftRes = await fetch(`${API}/api/checkout/co/${encodeURIComponent(slug)}/gifts?country=${encodeURIComponent(fanCountry)}`);
+    const giftData = await giftRes.json();
+    if (giftData.success) {
+      GIFT_CATALOG = giftData.gifts;
+      currency = giftData.currency;
+    }
+  } catch (err) {
+    console.warn('[costream] Gift catalog re-fetch failed:', err.message);
+  }
+
+  try {
+    const configRes = await fetch(`${API}/api/checkout/co/${encodeURIComponent(slug)}/config?country=${encodeURIComponent(fanCountry)}`);
+    const configData = await configRes.json();
+    if (configData.success) {
+      renderMethods(configData.supportedMethods || ['CARD']);
+      selectedMethod = null;
+      document.getElementById('phone-row').classList.remove('visible');
+      document.getElementById('coin-row').classList.remove('visible');
+      document.getElementById('card-row').classList.remove('visible');
+    }
+  } catch (err) {
+    console.warn('[costream] Config re-fetch failed on country change:', err.message);
+  }
+
+  document.getElementById('currency-symbol').textContent = currency;
+  renderGifts();
+
+  if (selectedGift) {
+    const btn = document.querySelector(`.gift-btn[data-id="${selectedGift.id}"]`);
+    if (btn) selectGift(btn);
+  }
+  refreshQuote();
+}
+
+// ── Render gifts (simplified selection — tap + flash, no fly reveal) ─────
+function renderGifts() {
+  const grid = document.getElementById('gift-grid');
+  grid.innerHTML = GIFT_CATALOG.map(g => `
+    <button class="gift-btn" type="button" data-id="${g.id}" data-price="${g.price}"
+      data-emoji="${g.emoji || '🎁'}" data-hex="${g.hex || '#FF8C42'}" data-name="${g.name}"
+      onclick="selectGift(this)">
+      <div class="gift-img-wrap" id="gift-img-wrap-${g.id}">
+        <img class="gift-img" src="${g.image}" alt="${g.name}" loading="lazy">
+      </div>
+      <span class="gift-name">${g.name}</span>
+      <span class="gift-price">${currency} ${Number(g.price).toLocaleString()}</span>
+    </button>
+  `).join('');
+}
+
+function selectGift(btn) {
+  document.querySelectorAll('.gift-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  selectedGift = {
+    id: btn.dataset.id,
+    price: Number(btn.dataset.price),
+    emoji: btn.dataset.emoji,
+    hex: btn.dataset.hex,
+    name: btn.dataset.name,
+  };
+  document.getElementById('custom-amount').value = '';
+
+  const wrap = document.getElementById(`gift-img-wrap-${btn.dataset.id}`);
+  if (wrap) {
+    wrap.classList.remove('popped');
+    void wrap.offsetWidth;
+    wrap.classList.add('popped');
+  }
+  const flash = document.getElementById('gift-screen-flash');
+  flash.style.setProperty('--flash-color', btn.dataset.hex);
+  flash.classList.remove('active');
+  void flash.offsetWidth;
+  flash.classList.add('active');
+
+  refreshQuote();
+}
+
+// ── Payment methods ──────────────────────────────────────────────────────
+function renderMethods(methods) {
+  const list = document.getElementById('method-list');
+  list.innerHTML = methods.map(m => {
+    const cfg = METHOD_CONFIG[m] || { icon:'💳', name:m, desc:'', needsPhone:false };
+    return `<button class="method-btn" data-method="${m}"
+              data-needs-phone="${cfg.needsPhone}" onclick="selectMethod(this)">
+      <span class="method-icon">${cfg.icon}</span>
+      <div class="method-info">
+        <div class="method-name">${cfg.name}</div>
+        <div class="method-desc">${cfg.desc}</div>
+      </div>
+      <div class="method-check">✓</div>
+    </button>`;
+  }).join('');
+}
+
+function selectMethod(btn) {
+  document.querySelectorAll('.method-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  selectedMethod = btn.dataset.method;
+
+  const needsPhone = btn.dataset.needsPhone === 'true';
+  document.getElementById('phone-row').classList.toggle('visible', needsPhone);
+
+  const needsCoin = (METHOD_CONFIG[selectedMethod] || {}).needsCoin === true;
+  document.getElementById('coin-row').classList.toggle('visible', needsCoin);
+
+  document.getElementById('card-row').classList.toggle('visible', selectedMethod === 'CARD');
+
+  refreshQuote();
+}
+
+function initStripeElements(publishableKey) {
+  if (!publishableKey || typeof Stripe === 'undefined' || cardElement) return;
+  stripe = Stripe(publishableKey);
+  const elements = stripe.elements();
+  cardElement = elements.create('card', {
+    style: {
+      base: { color: '#fff', fontSize: '16px', '::placeholder': { color: 'rgba(255,255,255,0.3)' } },
+      invalid: { color: '#FF8080' },
+    },
+  });
+  cardElement.mount('#card-element');
+  cardElement.on('change', (event) => {
+    document.getElementById('card-element-error').textContent = event.error ? event.error.message : '';
+  });
+}
+
+async function loadCoins() {
+  const select = document.getElementById('coin-select');
+  let coins = FALLBACK_COINS;
+  try {
+    const res = await fetch(`${API}/api/checkout/crypto-currencies`);
+    const data = await res.json();
+    if (data.success && Array.isArray(data.coins) && data.coins.length) coins = data.coins;
+  } catch (err) { /* keep fallback list */ }
+  select.innerHTML = '<option value="">Choose a coin…</option>' +
+    coins.map(c => `<option value="${c}">${c.toUpperCase()}</option>`).join('');
+}
+
+document.getElementById('coin-select').addEventListener('change', refreshQuote);
+
+document.getElementById('custom-amount').addEventListener('input', () => {
+  document.querySelectorAll('.gift-btn').forEach(b => b.classList.remove('selected'));
+  selectedGift = null;
+  refreshQuote();
+});
+
+function getTipAmount() {
+  if (selectedGift) return selectedGift.price;
+  const v = parseFloat(document.getElementById('custom-amount').value);
+  return isNaN(v) || v <= 0 ? null : v;
+}
+
+function buildPricingPayload() {
+  if (selectedGift) return { giftId: selectedGift.id };
+  const v = parseFloat(document.getElementById('custom-amount').value);
+  if (isNaN(v) || v <= 0) return null;
+  return { amount: String(v) };
+}
+
+// ── Fetch quote & update fee summary (including the split breakdown) ────
+// NOTE: validateQuoteRequest/validateTipRequest (middleware/validate.js) are
+// shared between the single-creator and co-stream routes and unconditionally
+// require a `username` field — for the co-stream flow that's creator A's
+// username (the account actually charged; see resolveActiveCoStream() in
+// routes/checkout.js). Omitting it 400s with "Invalid username." on every
+// request. The response also isn't nested under `data.split` — /co/:slug/quote
+// returns creatorA/creatorB with a `receives` field directly on the payload,
+// same shape process-tip returns (see routes/checkout.js).
+async function refreshQuote() {
+  const amount = getTipAmount();
+  const payBtn = document.getElementById('pay-btn');
+  const payBtnText = document.getElementById('pay-btn-text');
+
+  if (!amount || !selectedMethod) {
+    payBtn.disabled = true;
+    payBtnText.textContent = !amount ? 'Select a gift or enter amount' : 'Choose a payment method';
+    document.getElementById('fee-summary').classList.remove('visible');
+    lastQuote = null;
+    return;
+  }
+
+  const needsCoin = (METHOD_CONFIG[selectedMethod] || {}).needsCoin === true;
+  const selectedCoin = document.getElementById('coin-select').value;
+  if (needsCoin && !selectedCoin) {
+    payBtn.disabled = true;
+    payBtnText.textContent = 'Choose a coin';
+    document.getElementById('fee-summary').classList.remove('visible');
+    lastQuote = null;
+    return;
+  }
+
+  const pricing = buildPricingPayload();
+  if (!pricing) {
+    payBtn.disabled = true;
+    payBtnText.textContent = 'Select a gift or enter amount';
+    document.getElementById('fee-summary').classList.remove('visible');
+    lastQuote = null;
+    return;
+  }
+
+  try {
+    const res = await fetch(`${API}/api/checkout/co/${encodeURIComponent(slug)}/quote`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username: coStream.creatorA.username,
+        paymentMethod: selectedMethod,
+        country: fanCountry,
+        splitPercent,
+        ...pricing,
+      }),
+    });
+    const data = await res.json();
+    if (!data.success) throw new Error(data.message);
+
+    lastQuote = data;
+    const fmt = n => `${currency} ${Number(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}`;
+
+    document.getElementById('fee-tip').textContent     = fmt(data.fanTipAmount);
+    document.getElementById('fee-network').textContent = fmt(data.fanNetworkFee);
+    document.getElementById('fee-total').textContent   = fmt(data.fanTotalCharge);
+    document.getElementById('fee-split-a').textContent = fmt(data.creatorA.receives);
+    document.getElementById('fee-split-b').textContent = fmt(data.creatorB.receives);
+    document.getElementById('fee-summary').classList.add('visible');
+
+    document.getElementById('split-amount-a').textContent = fmt(data.creatorA.receives);
+    document.getElementById('split-amount-b').textContent = fmt(data.creatorB.receives);
+
+    payBtn.disabled = false;
+    payBtnText.textContent = `Send ${fmt(data.fanTotalCharge)} →`;
+
+  } catch (err) {
+    payBtn.disabled = true;
+    payBtnText.textContent = 'Unable to get quote';
+  }
+}
+
+// ── Pay ───────────────────────────────────────────────────────────────────
+document.getElementById('pay-btn').addEventListener('click', async () => {
+  const amount = getTipAmount();
+  if (!amount || !selectedMethod) return;
+
+  const payBtn = document.getElementById('pay-btn');
+  const payBtnText = document.getElementById('pay-btn-text');
+  const fanName = document.getElementById('fan-name').value.trim() || 'Anonymous';
+  const phone = document.getElementById('phone-input').value.trim();
+  const needsCoin = (METHOD_CONFIG[selectedMethod] || {}).needsCoin === true;
+  const coin = document.getElementById('coin-select').value;
+
+  if (selectedMethod === 'MOBILE_MONEY' && !phone) {
+    showError('Please enter your mobile money number.');
+    return;
+  }
+  if (needsCoin && !coin) {
+    showError('Please choose which coin you want to pay with.');
+    return;
+  }
+  if (selectedMethod === 'CARD' && !cardElement) {
+    showError('Card payments are not available right now. Please try another payment method.');
+    return;
+  }
+
+  payBtn.disabled = true;
+  payBtnText.textContent = 'Processing…';
+  hideError();
+
+  const idempotencyKey = (crypto.randomUUID && crypto.randomUUID()) ||
+    `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+
+  const pricing = buildPricingPayload();
+  if (!pricing) {
+    payBtn.disabled = false;
+    payBtnText.textContent = 'Send →';
+    return;
+  }
+
+  try {
+    const body = {
+      username: coStream.creatorA.username,
+      paymentMethod: selectedMethod,
+      payerName: fanName,
+      country: fanCountry,
+      splitPercent,
+      ...pricing,
+    };
+    if (phone) body.payerPhone = phone;
+    if (needsCoin) body.payCurrency = coin;
+
+    const res = await fetch(`${API}/api/checkout/co/${encodeURIComponent(slug)}/process-tip`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json();
+    if (!data.success) throw new Error(data.message);
+
+    if (data.redirectUrl) {
+      window.location.href = data.redirectUrl;
+      return;
+    }
+
+    if (data.payAddress) {
+      showCryptoPay(data);
+      return;
+    }
+
+    if (data.clientSecret) {
+      if (!stripe || !cardElement) {
+        throw new Error('Card payment could not be completed — please refresh and try again.');
+      }
+      const result = await stripe.confirmCardPayment(data.clientSecret, {
+        payment_method: { card: cardElement, billing_details: { name: fanName } },
+      });
+      if (result.error) throw new Error(result.error.message || 'Your card was declined.');
+
+      const pi = result.paymentIntent;
+      const confirmedStatus = pi && pi.status === 'succeeded' ? 'success' : 'pending';
+      showSuccess({ fanName, data, status: confirmedStatus });
+      return;
+    }
+
+    showSuccess({ fanName, data, status: data.status });
+
+  } catch (err) {
+    showError(err.message || 'Payment failed. Please try again.');
+    payBtn.disabled = false;
+    payBtnText.textContent = 'Send →';
+  }
+});
+
+function showCryptoPay(data) {
+  document.getElementById('tip-form').style.display = 'none';
+  document.getElementById('crypto-pay-state').style.display = 'block';
+
+  document.getElementById('crypto-pay-amount').textContent =
+    `${data.payAmount} ${(data.payCurrency || '').toUpperCase()}`;
+  document.getElementById('crypto-pay-fee-note').textContent =
+    `The ${data.payCurrency ? data.payCurrency.toUpperCase() : 'network'} fee is already included — both creators get their full share once it confirms.`;
+  document.getElementById('crypto-pay-address').textContent = data.payAddress;
+  document.getElementById('crypto-pay-note').textContent =
+    `We'll credit @${coStream.creatorA.username} and @${coStream.creatorB.username} as soon as it confirms on-chain. You can close this page.`;
+
+  document.getElementById('crypto-copy-btn').onclick = () => {
+    navigator.clipboard?.writeText(data.payAddress);
+    const btn = document.getElementById('crypto-copy-btn');
+    const original = btn.textContent;
+    btn.textContent = 'Copied!';
+    setTimeout(() => { btn.textContent = original; }, 1500);
+  };
+}
+
+// showSuccess reads straight off the /process-tip response — which returns
+// creatorA/creatorB with a `receives` field directly (no `.split` wrapper),
+// plus top-level `tipAmount` and `fanTotalCharged` (see routes/checkout.js).
+function showSuccess({ fanName, data, status }) {
+  document.getElementById('tip-form').style.display = 'none';
+  document.getElementById('success-state').style.display = 'block';
+
+  const emoji = selectedGift ? selectedGift.emoji : '🎉';
+  const fmt = n => `${currency} ${Number(n).toLocaleString()}`;
+
+  document.getElementById('success-emoji').textContent = emoji;
+  document.getElementById('success-title').textContent =
+    status === 'success' ? '🎉 Tip confirmed!' : '⏳ Tip on its way!';
+  document.getElementById('success-amount').textContent = fmt(data.fanTotalCharged ?? data.tipAmount);
+  document.getElementById('success-sub').textContent =
+    status === 'success'
+      ? `Thanks ${fanName}! @${coStream.creatorA.username} and @${coStream.creatorB.username} just got your ${emoji} — your name will show on stream!`
+      : `Thanks ${fanName}! Your tip is being processed. Both creators will be notified once it confirms.`;
+
+  document.getElementById('success-split-breakdown').innerHTML = `
+    <div class="success-split-item">
+      <div class="amt">${fmt(data.creatorA.receives)}</div>
+      <div class="who">@${coStream.creatorA.username}</div>
+    </div>
+    <div class="success-split-item">
+      <div class="amt">${fmt(data.creatorB.receives)}</div>
+      <div class="who">@${coStream.creatorB.username}</div>
+    </div>
+  `;
+
+  launchConfetti(emoji);
+}
+
+function launchConfetti(emoji) {
+  const container = document.getElementById('confetti');
+  const emojis = [emoji, '✨', '🌟', '💫', '🎊', '🎉'];
+  for (let i = 0; i < 28; i++) {
+    const el = document.createElement('span');
+    el.className = 'particle';
+    el.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+    el.style.left = Math.random() * 100 + 'vw';
+    el.style.top = '-30px';
+    el.style.animationDuration = (1.2 + Math.random() * 1.8) + 's';
+    el.style.animationDelay = (Math.random() * 0.6) + 's';
+    el.style.fontSize = (1 + Math.random() * 1.2) + 'rem';
+    container.appendChild(el);
+    el.addEventListener('animationend', () => el.remove());
+  }
+}
+
+function showLoading(v) {
+  document.getElementById('loading-state').style.display = v ? 'block' : 'none';
+  document.getElementById('tip-form').style.display = v ? 'none' : 'block';
+}
+
+function showError(msg) {
+  const el = document.getElementById('error-banner');
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+
+function hideError() {
+  document.getElementById('error-banner').style.display = 'none';
+}
+
+boot();
+</script>
+</body>
+</html>

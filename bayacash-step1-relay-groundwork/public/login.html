@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#F4F1E8">
+<title>Log in — BayaCash</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap');
+
+  :root{
+    --paper:#F4F1E8;
+    --ink:#1C1B17;
+    --ink-soft:#5B5848;
+    --line:#D8D2BE;
+    --line-strong:#1C1B17;
+    --stamp:#1C5E4A;
+    --stamp-soft:#E3EEE8;
+    --alert:#9C3B2E;
+    --alert-soft:#F4E3DF;
+    --card:#FFFFFF;
+  }
+
+  *{box-sizing:border-box;margin:0;padding:0;}
+
+  body{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Inter',sans-serif;
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:32px 16px;
+  }
+
+  .sheet{
+    width:100%;
+    max-width:400px;
+  }
+
+  .wordmark{
+    font-family:'Space Grotesk',sans-serif;
+    font-weight:700;
+    font-size:1.5rem;
+    letter-spacing:-0.02em;
+    text-align:center;
+    margin-bottom:6px;
+  }
+
+  .wordmark span{color:var(--stamp);}
+
+  .tagline{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:0.75rem;
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+    color:var(--ink-soft);
+    text-align:center;
+    margin-bottom:32px;
+  }
+
+  .card{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:2px;
+    padding:28px 24px;
+    position:relative;
+  }
+
+  .card::before{
+    content:"";
+    position:absolute;
+    left:0; top:18px; bottom:18px;
+    width:3px;
+    background:var(--stamp);
+  }
+
+  h1{
+    font-family:'Space Grotesk',sans-serif;
+    font-weight:700;
+    font-size:1.3rem;
+    margin-bottom:4px;
+  }
+
+  .sub{
+    font-size:0.85rem;
+    color:var(--ink-soft);
+    margin-bottom:24px;
+  }
+
+  label{
+    display:block;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:0.7rem;
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+    color:var(--ink-soft);
+    margin-bottom:6px;
+  }
+
+  .field{ margin-bottom:16px; }
+
+  input{
+    width:100%;
+    border:1px solid var(--line);
+    border-radius:2px;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Inter',sans-serif;
+    font-size:0.95rem;
+    padding:11px 12px;
+    outline:none;
+    transition:border-color .15s;
+  }
+
+  input:focus{ border-color:var(--stamp); }
+
+  input.otp{
+    letter-spacing:0.3em;
+    font-family:'IBM Plex Mono',monospace;
+    text-align:center;
+    font-size:1.1rem;
+  }
+
+  .row-link{
+    text-align:right;
+    margin:-8px 0 20px;
+  }
+
+  .row-link a{
+    font-size:0.78rem;
+    color:var(--ink-soft);
+    text-decoration:none;
+    border-bottom:1px dotted var(--ink-soft);
+  }
+
+  .row-link a:hover{ color:var(--stamp); border-color:var(--stamp); }
+
+  button{
+    width:100%;
+    background:var(--ink);
+    color:var(--paper);
+    border:none;
+    border-radius:2px;
+    font-family:'Space Grotesk',sans-serif;
+    font-weight:700;
+    font-size:0.95rem;
+    padding:13px;
+    cursor:pointer;
+    transition:background .15s;
+  }
+
+  button:hover{ background:var(--stamp); }
+  button:disabled{ opacity:0.5; cursor:default; }
+
+  .msg{
+    font-size:0.82rem;
+    padding:10px 12px;
+    border-radius:2px;
+    margin-bottom:16px;
+    display:none;
+  }
+
+  .msg.error{
+    display:block;
+    background:var(--alert-soft);
+    color:var(--alert);
+    border:1px solid var(--alert);
+  }
+
+  .msg.ok{
+    display:block;
+    background:var(--stamp-soft);
+    color:var(--stamp);
+    border:1px solid var(--stamp);
+  }
+
+  .foot{
+    text-align:center;
+    margin-top:20px;
+    font-size:0.85rem;
+    color:var(--ink-soft);
+  }
+
+  .foot a{
+    color:var(--stamp);
+    font-weight:600;
+    text-decoration:none;
+  }
+
+  .foot a:hover{ text-decoration:underline; }
+
+  .step-note{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:0.72rem;
+    color:var(--ink-soft);
+    margin-bottom:16px;
+    line-height:1.5;
+  }
+</style>
+</head>
+<body>
+
+<div class="sheet">
+  <div class="wordmark">Baya<span>Cash</span></div>
+  <div class="tagline">Creator Ledger</div>
+
+  <div class="card">
+    <!-- ── Step 1: email + password ── -->
+    <form id="login-form">
+      <h1>Log in</h1>
+      <div class="sub">Access your balance, payouts, and settings.</div>
+
+      <div id="msg-box" class="msg"></div>
+
+      <div class="field">
+        <label for="email">Email</label>
+        <input type="email" id="email" autocomplete="email" required>
+      </div>
+
+      <div class="field">
+        <label for="password">Password</label>
+        <input type="password" id="password" autocomplete="current-password" required>
+      </div>
+
+      <div class="row-link">
+        <a href="/forgot-password.html">Forgot password?</a>
+      </div>
+
+      <button type="submit" id="submit-btn">Log in</button>
+    </form>
+
+    <!-- ── Step 2: 2FA code (shown only if the account has TOTP enabled) ── -->
+    <form id="totp-form" style="display:none;">
+      <h1>Two-factor code</h1>
+      <div class="step-note">Enter the 6-digit code from your authenticator app, or one of your backup codes.</div>
+
+      <div id="totp-msg-box" class="msg"></div>
+
+      <div class="field">
+        <label for="totp-code">Code</label>
+        <input type="text" id="totp-code" class="otp" inputmode="numeric" maxlength="10" autocomplete="one-time-code" placeholder="000000">
+      </div>
+
+      <button type="submit" id="totp-submit-btn">Verify &amp; log in</button>
+    </form>
+  </div>
+
+  <div class="foot">New here? <a href="/register.html">Create an account</a></div>
+  <div class="foot">Team member? <a href="/team.html">Log in here</a></div>
+</div>
+
+<script>
+const API = ''; // same-origin
+
+let pendingEmail = null;
+let pendingPassword = null;
+
+function showMsg(boxId, text, type){
+  const box = document.getElementById(boxId);
+  box.textContent = text;
+  box.className = 'msg ' + type;
+}
+
+function hideMsg(boxId){
+  const box = document.getElementById(boxId);
+  box.className = 'msg';
+  box.textContent = '';
+}
+
+async function doLogin(totpCode){
+  const body = { email: pendingEmail, password: pendingPassword };
+  if (totpCode) body.totpCode = totpCode;
+
+  const res = await fetch(API + '/api/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
+  let data;
+  try { data = await res.json(); } catch (e) { data = {}; }
+  return { ok: res.ok, data };
+}
+
+document.getElementById('login-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  hideMsg('msg-box');
+
+  pendingEmail = document.getElementById('email').value.trim();
+  pendingPassword = document.getElementById('password').value;
+
+  const btn = document.getElementById('submit-btn');
+  btn.disabled = true;
+  btn.textContent = 'Logging in…';
+
+  try {
+    const { ok, data } = await doLogin(null);
+
+    if (ok && data.success && data.token) {
+      localStorage.setItem('baya_auth_token', data.token);
+      window.location.href = '/dashboard.html';
+      return;
+    }
+
+    if (data && data.requiresTotp) {
+      document.getElementById('login-form').style.display = 'none';
+      document.getElementById('totp-form').style.display = 'block';
+      document.getElementById('totp-code').focus();
+      return;
+    }
+
+    showMsg('msg-box', (data && data.message) || 'Invalid email or password.', 'error');
+  } catch (err) {
+    showMsg('msg-box', 'Could not reach the server. Check your connection and try again.', 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Log in';
+  }
+});
+
+document.getElementById('totp-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  hideMsg('totp-msg-box');
+
+  const code = document.getElementById('totp-code').value.trim();
+  if (!code) {
+    showMsg('totp-msg-box', 'Enter your 6-digit code or a backup code.', 'error');
+    return;
+  }
+
+  const btn = document.getElementById('totp-submit-btn');
+  btn.disabled = true;
+  btn.textContent = 'Verifying…';
+
+  try {
+    const { ok, data } = await doLogin(code);
+
+    if (ok && data.success && data.token) {
+      localStorage.setItem('baya_auth_token', data.token);
+      window.location.href = '/dashboard.html';
+      return;
+    }
+
+    showMsg('totp-msg-box', (data && data.message) || 'Invalid code.', 'error');
+  } catch (err) {
+    showMsg('totp-msg-box', 'Could not reach the server. Check your connection and try again.', 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Verify & log in';
+  }
+});
+
+// Already logged in? Skip straight to the dashboard.
+if (localStorage.getItem('baya_auth_token')) {
+  window.location.href = '/dashboard.html';
+}
+</script>
+
+</body>
+</html>

@@ -1,0 +1,3378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BayaCash — Ledger</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap');
+
+  :root{
+    --paper:#F4F1E8;
+    --ink:#1C1B17;
+    --ink-soft:#5B5848;
+    --line:#D8D2BE;
+    --line-strong:#1C1B17;
+    --stamp:#1C5E4A;
+    --stamp-soft:#E3EEE8;
+    --alert:#9C3B2E;
+    --alert-soft:#F4E3DF;
+    --card:#FFFFFF;
+  }
+
+  *{box-sizing:border-box;margin:0;padding:0;}
+
+  body{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Inter',sans-serif;
+    padding:32px 16px 80px;
+    min-height:100vh;
+  }
+
+  .sheet{
+    max-width:760px;
+    margin:0 auto;
+  }
+
+  .ledger-head{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-end;
+    border-bottom:2px solid var(--line-strong);
+    padding-bottom:14px;
+    margin-bottom:28px;
+  }
+
+  .wordmark{
+    font-family:'Space Grotesk',sans-serif;
+    font-weight:700;
+    font-size:1.5rem;
+    letter-spacing:-0.02em;
+  }
+
+  .wordmark span{color:var(--stamp);}
+
+  .handle{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:0.8rem;
+    color:var(--ink-soft);
+    text-align:right;
+  }
+
+  .handle b{color:var(--ink);font-weight:500;}
+
+  .balance-block{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:2px;
+    padding:28px 24px;
+    margin-bottom:24px;
+    position:relative;
+  }
+
+  .balance-block::before{
+    content:"";
+    position:absolute;
+    left:0; top:18px; bottom:18px;
+    width:3px;
+    background:var(--stamp);
+  }
+
+  .label-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:baseline;
+    margin-bottom:6px;
+  }
+
+  .eyebrow{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:0.7rem;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    color:var(--ink-soft);
+  }
+
+  .figure{
+    font-family:'Space Grotesk',sans-serif;
+    font-weight:700;
+    font-size:2.75rem;
+    letter-spacing:-0.02em;
+    line-height:1;
+    display:flex;
+    align-items:baseline;
+    gap:8px;
+  }
+
+  .figure small{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:1rem;
+    font-weight:400;
+    color:var(--ink-soft);
+  }
+
+  .figure-note{
+    font-size:0.8rem;
+    color:var(--ink-soft);
+    margin-top:8px;
+  }
+
+  .balance-split{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:12px;
+    margin-bottom:24px;
+  }
+
+  @media (max-width:520px){
+    .balance-split{ grid-template-columns:1fr; }
+  }
+
+  .balance-split-card{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:2px;
+    padding:16px;
+  }
+
+  .balance-split-card .eyebrow{
+    opacity:0.75;
+  }
+
+  .balance-split-card .figure{
+    font-size:1.45rem;
+    margin-top:6px;
+  }
+
+  .balance-split-card .figure small{
+    font-size:0.8rem;
+  }
+
+  .balance-split-card .figure-note{
+    font-size:0.74rem;
+    margin-top:4px;
+  }
+
+  .balance-split-card.held{
+    border-color:var(--alert-soft);
+  }
+
+  .two-col{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:20px;
+  }
+
+  @media (max-width:640px){
+    .two-col{grid-template-columns:1fr;}
+  }
+
+  .card{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:2px;
+    padding:22px 20px;
+    margin-bottom:20px;
+  }
+
+  .card h2{
+    font-family:'Space Grotesk',sans-serif;
+    font-size:1rem;
+    font-weight:700;
+    margin-bottom:4px;
+  }
+
+  .card .sub{
+    font-size:0.8rem;
+    color:var(--ink-soft);
+    margin-bottom:18px;
+  }
+
+  .field{
+    margin-bottom:14px;
+  }
+
+  .field label{
+    display:block;
+    font-size:0.75rem;
+    font-weight:600;
+    color:var(--ink-soft);
+    margin-bottom:5px;
+  }
+
+  .field input, .field select{
+    width:100%;
+    padding:10px 11px;
+    font-family:'Inter',sans-serif;
+    font-size:0.9rem;
+    background:var(--paper);
+    border:1px solid var(--line);
+    border-radius:2px;
+    color:var(--ink);
+    outline:none;
+  }
+
+  .field input:focus, .field select:focus{
+    border-color:var(--stamp);
+  }
+
+  .field-row{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:12px;
+  }
+
+  button{
+    font-family:'Inter',sans-serif;
+    font-weight:600;
+    font-size:0.85rem;
+    cursor:pointer;
+    border-radius:2px;
+  }
+
+  .btn-primary{
+    width:100%;
+    padding:12px;
+    background:var(--ink);
+    color:var(--paper);
+    border:none;
+  }
+
+  .btn-primary:hover{background:var(--stamp);}
+  .btn-primary:disabled{background:var(--line);color:var(--ink-soft);cursor:not-allowed;}
+
+  .btn-ghost{
+    padding:9px 14px;
+    background:transparent;
+    border:1px solid var(--line);
+    color:var(--ink);
+    font-size:0.78rem;
+  }
+
+  .btn-ghost:hover{border-color:var(--ink);}
+
+  .stamp-line{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:0.75rem;
+    margin-top:14px;
+    padding-top:12px;
+    border-top:1px dashed var(--line);
+  }
+
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--ink-soft);flex-shrink:0;}
+  .dot.ok{background:var(--stamp);}
+  .dot.warn{background:var(--alert);}
+
+  .url-box{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:0.75rem;
+    background:var(--paper);
+    border:1px dashed var(--line-strong);
+    padding:11px;
+    word-break:break-all;
+    color:var(--ink-soft);
+    margin-bottom:10px;
+  }
+
+  .warn-text{
+    font-size:0.72rem;
+    color:var(--alert);
+    font-weight:600;
+    margin-bottom:14px;
+  }
+
+  .toast{
+    display:none;
+    font-size:0.82rem;
+    font-weight:600;
+    padding:10px 12px;
+    border-radius:2px;
+    margin-top:14px;
+  }
+
+  .toast.show{display:block;}
+  .toast.ok{background:var(--stamp-soft);color:var(--stamp);}
+  .toast.err{background:var(--alert-soft);color:var(--alert);}
+
+  .entry-list{list-style:none;}
+
+  .entry{
+    display:flex;
+    justify-content:space-between;
+    align-items:baseline;
+    padding:10px 0;
+    border-bottom:1px solid var(--line);
+    font-size:0.85rem;
+  }
+
+  .entry:last-child{border-bottom:none;}
+
+  .entry-amt{
+    font-family:'IBM Plex Mono',monospace;
+    font-weight:500;
+  }
+
+  .entry-amt.in{color:var(--stamp);}
+  .entry-time{font-size:0.72rem;color:var(--ink-soft);}
+
+  .empty-state{
+    text-align:center;
+    padding:24px 0;
+    color:var(--ink-soft);
+    font-size:0.85rem;
+  }
+
+  a.logout{
+    font-size:0.75rem;
+    color:var(--ink-soft);
+    text-decoration:underline;
+    cursor:pointer;
+  }
+
+  /* ── Goals ────────────────────────────────────────────────────────── */
+  .goal-bar-track{
+    width:100%;
+    height:16px;
+    background:var(--paper);
+    border:1px solid var(--line-strong);
+    border-radius:2px;
+    overflow:hidden;
+    margin:10px 0 6px;
+  }
+  .goal-bar-fill{
+    height:100%;
+    background:var(--stamp);
+    transition:width 0.4s ease;
+  }
+  .goal-meta{
+    display:flex;
+    justify-content:space-between;
+    font-size:0.78rem;
+    color:var(--ink-soft);
+    font-family:'IBM Plex Mono',monospace;
+  }
+  .goal-pct{
+    font-family:'Space Grotesk',sans-serif;
+    font-weight:700;
+    font-size:1.3rem;
+    margin-top:2px;
+  }
+
+  /* ── Analytics ────────────────────────────────────────────────────── */
+  .range-toggle{
+    display:flex;
+    gap:6px;
+    margin-bottom:16px;
+  }
+  .range-toggle button{
+    flex:1;
+    padding:8px;
+    background:transparent;
+    border:1px solid var(--line);
+    color:var(--ink-soft);
+    font-size:0.75rem;
+  }
+  .range-toggle button.active{
+    background:var(--ink);
+    color:var(--paper);
+    border-color:var(--ink);
+  }
+  .stat-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:12px;
+    margin-bottom:18px;
+  }
+  .stat-box{
+    border:1px solid var(--line);
+    padding:12px;
+  }
+  .stat-box .eyebrow{font-size:0.68rem;}
+  .stat-box .stat-val{
+    font-family:'IBM Plex Mono',monospace;
+    font-weight:600;
+    font-size:1.05rem;
+    margin-top:4px;
+  }
+  .spark-row{
+    display:flex;
+    align-items:flex-end;
+    gap:3px;
+    height:70px;
+    margin-bottom:6px;
+  }
+  .spark-bar{
+    flex:1;
+    background:var(--stamp-soft);
+    min-height:2px;
+    position:relative;
+  }
+  .spark-bar.has-value{background:var(--stamp);}
+  .sub-heading{
+    font-size:0.72rem;
+    font-weight:700;
+    text-transform:uppercase;
+    letter-spacing:0.04em;
+    color:var(--ink-soft);
+    margin:16px 0 8px;
+  }
+
+  /* ── Leaderboard ──────────────────────────────────────────────────── */
+  .lb-row{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    padding:9px 0;
+    border-bottom:1px solid var(--line);
+    font-size:0.85rem;
+  }
+  .lb-row:last-child{border-bottom:none;}
+  .lb-rank{
+    font-family:'IBM Plex Mono',monospace;
+    font-weight:700;
+    color:var(--ink-soft);
+    width:20px;
+    flex-shrink:0;
+  }
+  .lb-row:nth-child(1) .lb-rank{color:var(--stamp);}
+  .lb-name{flex:1;}
+  .lb-amt{
+    font-family:'IBM Plex Mono',monospace;
+    font-weight:500;
+  }
+
+  /* ── Team / Tax / API keys ────────────────────────────────────────── */
+  .row-flex{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:10px;
+    padding:10px 0;
+    border-bottom:1px solid var(--line);
+    font-size:0.85rem;
+  }
+  .row-flex:last-child{border-bottom:none;}
+  .pill{
+    display:inline-block;
+    font-size:0.68rem;
+    font-weight:700;
+    text-transform:uppercase;
+    letter-spacing:0.03em;
+    padding:3px 8px;
+    border-radius:20px;
+  }
+  .pill.active{background:var(--stamp-soft);color:var(--stamp);}
+  .pill.invited{background:var(--alert-soft);color:var(--alert);}
+  .pill.revoked{background:var(--line);color:var(--ink-soft);}
+  .row-actions{display:flex;gap:6px;align-items:center;}
+  .row-actions select{
+    font-family:'Inter',sans-serif;
+    font-size:0.75rem;
+    padding:5px 6px;
+    border:1px solid var(--line);
+    background:var(--paper);
+    color:var(--ink);
+  }
+  .link-btn{
+    background:none;
+    border:none;
+    color:var(--alert);
+    font-size:0.75rem;
+    font-weight:600;
+    text-decoration:underline;
+    cursor:pointer;
+    padding:0;
+  }
+  .key-reveal{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:0.78rem;
+    background:var(--paper);
+    border:1px dashed var(--line-strong);
+    padding:11px;
+    word-break:break-all;
+    margin-bottom:10px;
+  }
+
+  /* ── Messages ─────────────────────────────────────────────────────── */
+  .msg-link{
+    font-size:0.75rem;
+    color:var(--ink-soft);
+    text-decoration:underline;
+    cursor:pointer;
+    margin-right:10px;
+  }
+
+  .msg-badge{
+    display:inline-block;
+    min-width:16px;
+    padding:0 4px;
+    border-radius:8px;
+    background:var(--alert);
+    color:#fff;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:0.68rem;
+    font-weight:600;
+    text-align:center;
+    line-height:16px;
+    margin-left:4px;
+  }
+
+  .msg-badge:empty, .msg-badge[data-zero="true"]{display:none;}
+
+  .convo-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:10px;
+    padding:12px 4px;
+    border-bottom:1px solid var(--line);
+    cursor:pointer;
+  }
+
+  .convo-row:last-child{border-bottom:none;}
+  .convo-row:hover{background:var(--paper);}
+
+  .convo-name{font-weight:600;font-size:0.87rem;}
+  .convo-meta{font-size:0.72rem;color:var(--ink-soft);margin-top:2px;}
+
+  .convo-row.unread .convo-name::after{
+    content:"";
+    display:inline-block;
+    width:7px;height:7px;
+    border-radius:50%;
+    background:var(--stamp);
+    margin-left:7px;
+    vertical-align:middle;
+  }
+
+  .modal-bg{
+    display:none;
+    position:fixed;
+    inset:0;
+    background:rgba(28,27,23,0.55);
+    z-index:50;
+    align-items:center;
+    justify-content:center;
+    padding:16px;
+  }
+
+  .modal-bg.show{display:flex;}
+
+  .modal-box{
+    background:var(--card);
+    width:100%;
+    max-width:480px;
+    max-height:86vh;
+    display:flex;
+    flex-direction:column;
+    border-radius:2px;
+    border:1px solid var(--line-strong);
+  }
+
+  .modal-head{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding:16px 18px;
+    border-bottom:1px solid var(--line);
+  }
+
+  .modal-head .title{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:0.95rem;}
+  .modal-head .close-x{cursor:pointer;color:var(--ink-soft);font-size:1.1rem;line-height:1;}
+  .modal-actions{display:flex;gap:8px;padding:0 18px 12px;}
+  .modal-actions .btn-ghost{padding:6px 10px;font-size:0.7rem;}
+
+  .thread{
+    flex:1;
+    overflow-y:auto;
+    padding:14px 18px;
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+  }
+
+  .bubble{
+    max-width:78%;
+    padding:9px 12px;
+    border-radius:2px;
+    font-size:0.85rem;
+    line-height:1.4;
+  }
+
+  .bubble.mine{
+    align-self:flex-end;
+    background:var(--stamp);
+    color:#fff;
+  }
+
+  .bubble.theirs{
+    align-self:flex-start;
+    background:var(--paper);
+    border:1px solid var(--line);
+    color:var(--ink);
+  }
+
+  .bubble img{max-width:100%;border-radius:2px;margin-top:6px;display:block;}
+  .bubble .bubble-time{font-size:0.65rem;opacity:0.7;margin-top:4px;}
+
+  .bubble-system{
+    align-self:center;
+    max-width:90%;
+    padding:7px 14px;
+    border-radius:2px;
+    font-size:0.78rem;
+    line-height:1.4;
+    background:transparent;
+    border:1px dashed var(--line);
+    color:var(--ink-soft, #666);
+    text-align:center;
+  }
+  .bubble-system .bubble-time{font-size:0.65rem;opacity:0.7;margin-top:4px;}
+
+  .thread-input{
+    display:flex;
+    gap:8px;
+    padding:12px 18px 16px;
+    border-top:1px solid var(--line);
+  }
+
+  .thread-input input[type="text"]{
+    flex:1;
+    padding:10px 11px;
+    font-family:'Inter',sans-serif;
+    font-size:0.85rem;
+    background:var(--paper);
+    border:1px solid var(--line);
+    border-radius:2px;
+    color:var(--ink);
+    outline:none;
+  }
+
+  .thread-input input[type="text"]:focus{border-color:var(--stamp);}
+
+  .thread-input button{
+    padding:0 16px;
+    background:var(--ink);
+    color:var(--paper);
+    border:none;
+  }
+
+  .thread-input button:hover{background:var(--stamp);}
+  .thread-input button:disabled{background:var(--line);color:var(--ink-soft);cursor:not-allowed;}
+
+  .thread-blocked-note{
+    padding:10px 18px;
+    font-size:0.75rem;
+    color:var(--alert);
+    font-weight:600;
+    border-top:1px dashed var(--line);
+  }
+</style>
+</head>
+<body>
+
+<div class="sheet">
+
+  <div class="ledger-head">
+    <div class="wordmark">Baya<span>Cash</span> Ledger</div>
+    <div class="handle">@<b id="display-username">—</b><br>
+      <a class="msg-link" id="messages-open-link">messages<span class="msg-badge" id="messages-badge" data-zero="true"></span></a>
+      <a class="logout" id="logout-link">log out</a>
+    </div>
+  </div>
+
+  <div class="balance-block">
+    <div class="label-row">
+      <span class="eyebrow">Available balance</span>
+      <span class="eyebrow" id="display-country">—</span>
+    </div>
+    <div class="figure"><span id="display-balance">0.00</span><small id="display-currency">—</small></div>
+    <div class="figure-note">Cleared funds — ready to withdraw to your payout destination below.</div>
+  </div>
+
+  <div class="balance-split" id="balance-split">
+    <div class="balance-split-card">
+      <div class="eyebrow">💸 Local payments (instant)</div>
+      <div class="figure">
+        <span id="display-instant-balance">0.00</span> <small id="display-instant-currency">—</small>
+      </div>
+      <div class="figure-note">Mobile money, Pix &amp; e-wallet tips — withdrawable right now.</div>
+    </div>
+    <div class="balance-split-card held">
+      <div class="eyebrow">💳 Card payments (held 7 days)</div>
+      <div class="figure">
+        <span id="display-card-balance">0.00</span> <small id="display-card-currency">—</small>
+      </div>
+      <div class="figure-note" id="card-hold-note">Released automatically once each tip clears its 7-day hold.</div>
+    </div>
+  </div>
+
+  <div class="card" id="kyc-card" style="margin-bottom:24px;">
+    <h2>Identity verification</h2>
+    <div class="sub" id="kyc-sub">Required once before your first payout.</div>
+
+    <div id="kyc-status-block" style="display:none;margin-top:14px;">
+      <div class="stamp-line"><span class="dot" id="kyc-status-dot"></span><span id="kyc-status-text">—</span></div>
+    </div>
+
+    <!-- Widget path: routes/payouts.js GET /kyc/widget/config + Dojah's
+         hosted eKYC widget (services/providers/dojah.js "eKYC WIDGET"
+         section). Works for creators in ANY country — no ENDPOINT_MAP
+         restriction, unlike the manual-form path below which only gets an
+         automated answer for the 7 lookup-covered countries. This is the
+         preferred path; the manual form below stays as a fallback (e.g. if
+         DOJAH_PUBLIC_KEY/DOJAH_WIDGET_ID aren't configured, or a creator
+         prefers typing their details directly). -->
+    <div id="kyc-widget-block" style="display:none;margin-top:14px;">
+      <button class="btn-primary" type="button" id="kyc-widget-start-btn">Verify instantly (any country)</button>
+      <div class="figure-note">Opens a secure Dojah window — scan your ID and take a selfie. Most creators are verified within a couple of minutes.</div>
+      <div id="kyc-widget-embed" style="display:none;width:100%;max-width:500px;height:700px;margin-top:12px;"></div>
+    </div>
+
+    <div class="sub" id="kyc-or-divider" style="display:none;margin:14px 0 0;">— or fill this in manually —</div>
+
+    <!-- Body: { fullName, idType, idNumber, country?, idImageBase64?, selfieImageBase64? }
+         — see routes/payouts.js POST /kyc/submit. idImageBase64 alone matters
+         for countries with no automated ID-number lookup (services/providers/
+         dojah.js ENDPOINT_MAP); idImageBase64 + selfieImageBase64 TOGETHER
+         additionally drive a liveness + face-match check regardless of
+         country. Either photo alone, or neither, is simply ignored. -->
+    <form id="kyc-form" style="display:none;margin-top:14px;">
+      <div class="field">
+        <label for="kyc-fullname">Full legal name (as it appears on your ID)</label>
+        <input type="text" id="kyc-fullname" placeholder="Jane Doe" required>
+      </div>
+      <div class="field">
+        <label for="kyc-idtype">ID type</label>
+        <select id="kyc-idtype" required>
+          <option value="">Select one</option>
+          <option value="national_id">National ID</option>
+          <option value="passport">Passport</option>
+          <option value="drivers_license">Driver's license</option>
+          <option value="voter_id">Voter ID</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="kyc-idnumber">ID number</label>
+        <input type="text" id="kyc-idnumber" placeholder="e.g. CM12345678AB9C" required>
+      </div>
+      <div class="field">
+        <label for="kyc-country">Country (2-letter code)</label>
+        <input type="text" id="kyc-country" maxlength="2" placeholder="UG" style="text-transform:uppercase;">
+      </div>
+      <div class="field">
+        <label for="kyc-photo">Photo of the front of your ID (optional)</label>
+        <input type="file" id="kyc-photo" accept="image/png,image/jpeg,image/webp">
+        <div class="figure-note">
+          Some countries don't support instant ID-number lookup — a clear photo lets us
+          run an automated document check instead. The photo is sent for that one check
+          and never stored; only the result is kept.
+        </div>
+      </div>
+      <div class="field">
+        <label for="kyc-selfie">A selfie of yourself (optional, speeds up review)</label>
+        <input type="file" id="kyc-selfie" accept="image/png,image/jpeg,image/webp">
+        <div class="figure-note">
+          Only used together with the ID photo above, to automatically confirm a real
+          person submitted this (not a photo of a photo) and that your face matches the
+          ID. Like the ID photo, it's sent for that one check and never stored.
+        </div>
+      </div>
+      <button class="btn-primary" type="submit" id="kyc-submit-btn">Submit for verification</button>
+    </form>
+
+    <div class="toast" id="kyc-toast"></div>
+  </div>
+
+  <div class="two-col">
+
+    <div class="card">
+      <h2>Withdraw</h2>
+      <div class="sub">Sent straight to your payout destination, fee deducted up front.</div>
+
+      <div class="field">
+        <label for="wd-amount">Amount (leave blank for full balance)</label>
+        <input type="number" id="wd-amount" placeholder="0.00" min="0" step="0.01">
+      </div>
+      <div class="field">
+        <label for="wd-pin">Payout PIN</label>
+        <input type="password" id="wd-pin" placeholder="••••" inputmode="numeric" maxlength="6">
+      </div>
+      <button class="btn-primary" id="wd-quote-btn" type="button">Get quote</button>
+
+
+      <div id="wd-quote-result" style="display:none;margin-top:14px;">
+        <div class="stamp-line"><span class="dot ok"></span><span id="wd-quote-text">—</span></div>
+        <button class="btn-primary" id="wd-confirm-btn" type="button" style="margin-top:12px;">Confirm withdrawal</button>
+      </div>
+
+      <div class="toast" id="wd-toast"></div>
+    </div>
+
+    <div class="card">
+      <h2>Payout destination</h2>
+      <div class="sub">Where withdrawals land — mobile money or bank.</div>
+
+      <form id="payout-form">
+        <div class="field">
+          <label for="payout-method">Channel</label>
+          <select id="payout-method" required>
+            <option value="">Select one</option>
+            <option value="MOBILE_MONEY">Mobile money</option>
+            <option value="BANK_TRANSFER">Bank transfer</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="payout-destination">Phone number or account number</label>
+          <input type="text" id="payout-destination" placeholder="+256770000000" required>
+        </div>
+        <div class="field">
+          <label for="payout-bankcode">Network / bank code</label>
+          <input type="text" id="payout-bankcode" placeholder="MTN, AIRTEL, STANBIC...">
+        </div>
+        <button class="btn-primary" type="submit" id="payout-save-btn">Save destination</button>
+      </form>
+
+      <div class="toast" id="config-toast"></div>
+
+      <!-- Shown only when changing an ALREADY-configured destination — first-time
+           setup saves immediately with no code step. See routes/payouts.js. -->
+      <div id="payout-otp-block" style="display:none; margin-top:16px; padding-top:16px; border-top:1px dashed var(--line);">
+        <div class="field">
+          <label for="payout-otp-input">Confirmation code</label>
+          <input type="text" id="payout-otp-input" placeholder="6-digit code from your email" inputmode="numeric" maxlength="6" autocomplete="one-time-code">
+        </div>
+        <button class="btn-primary" type="button" id="payout-otp-confirm-btn">Confirm change</button>
+        <button class="btn-ghost" type="button" id="payout-otp-resend-btn" style="width:100%;margin-top:8px;">Resend code</button>
+        <div class="toast" id="payout-otp-toast"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="card">
+    <h2>Stream overlay</h2>
+    <div class="sub">Add this as an OBS / Streamlabs browser source to show tips live on screen.</div>
+    <div class="url-box" id="widget-url">generating link…</div>
+    <div class="warn-text">Keep this link private — anyone with it can see your tip alerts.</div>
+    <button class="btn-ghost" id="rotate-widget-btn" type="button">Rotate link</button>
+  </div>
+
+  <div class="card">
+    <h2>Digital products</h2>
+    <div class="sub">Optional — sell music/beats, videos, or digital merch straight from your page. Off by default; add a product to turn it on. A real cover photo is required for every product — it's what shows on your storefront and stream overlay, not a placeholder icon.</div>
+
+    <ul class="entry-list" id="products-list" style="margin-bottom:14px;">
+      <li class="empty-state">Loading…</li>
+    </ul>
+
+    <form id="product-add-form">
+      <div class="field">
+        <label for="product-type-input">Type</label>
+        <select id="product-type-input">
+          <option value="MUSIC">Music / beat</option>
+          <option value="VIDEO">Video</option>
+          <option value="MERCH">Digital merch</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="product-title-input">Title</label>
+        <input type="text" id="product-title-input" placeholder="Midnight Freestyle (Beat)" maxlength="120" required>
+      </div>
+      <div class="field">
+        <label for="product-price-input">Price</label>
+        <input type="number" id="product-price-input" placeholder="5.00" min="0" step="0.01" required>
+      </div>
+      <div class="field">
+        <label for="product-file-input">File</label>
+        <input type="file" id="product-file-input" required>
+        <div class="sub" id="product-file-hint" style="margin-top:4px;">Music and video products auto-generate a short public preview clip — no separate upload needed.</div>
+      </div>
+      <div class="field">
+        <label for="product-cover-input">Cover image (JPEG/PNG/WebP)</label>
+        <input type="file" id="product-cover-input" accept="image/jpeg,image/png,image/webp" required>
+      </div>
+      <button class="btn-primary" type="submit" id="product-add-btn">Add product</button>
+    </form>
+
+    <div class="toast" id="products-toast"></div>
+  </div>
+
+  <div class="card" id="products-overlay-card" style="display:none;">
+    <h2>Products overlay</h2>
+    <div class="sub">A second, separate OBS / Streamlabs browser source — just for what's for sale. Doesn't touch or replace your tip overlay above; add both if you want both on screen.</div>
+    <div class="url-box" id="products-widget-url">generating link…</div>
+    <div class="warn-text">Size the browser source to 1300×150 — the overlay is exactly that box, so it only ever covers that much of your stream, never the whole screen.</div>
+    <div class="sub" style="margin-top:10px;">On TikTok LIVE or another app that can't load a browser source? Add <code id="products-png-url">…</code> instead — a still image of the same bar, auto-updated from whatever you have listed each time it's fetched.</div>
+  </div>
+
+  <div class="card">
+    <h2>Connected platforms</h2>
+    <div class="sub">Link Twitch or YouTube so BayaCash knows when you're live.</div>
+
+    <ul class="entry-list" id="livestream-list" style="margin-bottom:14px;">
+      <li class="empty-state">Loading…</li>
+    </ul>
+
+    <div class="field">
+      <label for="twitch-login-input">Twitch username</label>
+      <input type="text" id="twitch-login-input" placeholder="your_twitch_login">
+    </div>
+    <button class="btn-primary" id="twitch-link-btn" type="button">Link Twitch</button>
+
+    <div class="field" style="margin-top:14px;">
+      <label for="youtube-channel-input">YouTube handle or channel ID</label>
+      <input type="text" id="youtube-channel-input" placeholder="@yourchannel">
+    </div>
+    <button class="btn-primary" id="youtube-link-btn" type="button">Link YouTube</button>
+
+    <div class="toast" id="livestream-toast"></div>
+  </div>
+
+  <div class="card">
+    <h2>Tip goal</h2>
+
+    <div class="sub">Set a target and watch it fill live on your overlay as fiat tips land.</div>
+
+    <div id="goal-active-block" style="display:none;">
+      <div class="goal-pct" id="goal-pct-label">0%</div>
+      <div class="goal-bar-track"><div class="goal-bar-fill" id="goal-bar-fill" style="width:0%;"></div></div>
+      <div class="goal-meta">
+        <span id="goal-label-text">—</span>
+        <span><span id="goal-current-amt">0.00</span> / <span id="goal-target-amt">0.00</span> <span id="goal-currency">&nbsp;</span></span>
+      </div>
+      <button class="btn-ghost" id="goal-reset-btn" type="button" style="margin-top:14px;">Reset goal</button>
+    </div>
+
+    <div id="goal-form-block" style="display:none;">
+      <div class="field">
+        <label for="goal-label-input">Goal label</label>
+        <input type="text" id="goal-label-input" placeholder="New mic fund" maxlength="120">
+      </div>
+      <div class="field">
+        <label for="goal-target-input">Target amount</label>
+        <input type="number" id="goal-target-input" placeholder="500" min="0" step="0.01">
+      </div>
+      <button class="btn-primary" id="goal-set-btn" type="button">Set goal</button>
+    </div>
+
+    <div class="toast" id="goal-toast"></div>
+  </div>
+
+  <div class="card">
+    <h2>Performance</h2>
+    <div class="sub">How you're doing lately — scoped entirely to your own tips.</div>
+
+    <div class="range-toggle" id="analytics-range-toggle">
+      <button type="button" data-days="7">7d</button>
+      <button type="button" data-days="30" class="active">30d</button>
+      <button type="button" data-days="90">90d</button>
+    </div>
+
+    <div class="stat-grid">
+      <div class="stat-box">
+        <div class="eyebrow">Total earned</div>
+        <div class="stat-val" id="an-total-earned">—</div>
+      </div>
+      <div class="stat-box">
+        <div class="eyebrow">Tips</div>
+        <div class="stat-val" id="an-tip-count">—</div>
+      </div>
+      <div class="stat-box">
+        <div class="eyebrow">Average tip</div>
+        <div class="stat-val" id="an-avg-tip">—</div>
+      </div>
+      <div class="stat-box">
+        <div class="eyebrow">Unique supporters</div>
+        <div class="stat-val" id="an-supporters">—</div>
+      </div>
+    </div>
+
+    <div class="sub-heading">Daily earnings</div>
+    <div class="spark-row" id="an-spark-row"></div>
+
+    <div class="sub-heading">Top supporters</div>
+    <ul class="entry-list" id="an-top-supporters">
+      <li class="empty-state">Loading…</li>
+    </ul>
+
+    <div class="sub-heading">Top gifts</div>
+    <ul class="entry-list" id="an-top-gifts">
+      <li class="empty-state">No gift tips yet.</li>
+    </ul>
+
+    <div class="toast" id="analytics-toast"></div>
+  </div>
+
+  <div class="card">
+    <h2>Leaderboard</h2>
+    <div class="sub">Your top tippers — public on your page and overlay.</div>
+
+    <div class="range-toggle" id="lb-period-toggle">
+      <button type="button" data-period="today">Today</button>
+      <button type="button" data-period="month">Month</button>
+      <button type="button" data-period="all" class="active">All time</button>
+    </div>
+
+    <ul class="entry-list" id="lb-list">
+      <li class="empty-state">Loading…</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>Team</h2>
+    <div class="sub">Invite viewers or managers to see your data — they never get access to payouts, keys, or your login.</div>
+
+    <div class="field-row">
+      <div class="field">
+        <label for="team-email-input">Email</label>
+        <input type="email" id="team-email-input" placeholder="teammate@example.com">
+      </div>
+      <div class="field">
+        <label for="team-role-select">Role</label>
+        <select id="team-role-select">
+          <option value="viewer">Viewer</option>
+          <option value="manager">Manager</option>
+        </select>
+      </div>
+    </div>
+    <button class="btn-primary" id="team-invite-btn" type="button">Send invite</button>
+    <div class="toast" id="team-toast"></div>
+
+    <ul class="entry-list" id="team-list" style="margin-top:16px;">
+      <li class="empty-state">Loading…</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>Notifications <span class="pill invited" id="notif-unread-badge" style="display:none;"></span></h2>
+    <div class="sub">Every tip, payout, dispute, and KYC decision lands here — a durable fallback if an email or push notification is missed.</div>
+
+    <div class="range-toggle" id="notif-filter-toggle">
+      <button type="button" data-filter="all" class="active">All</button>
+      <button type="button" data-filter="unread">Unread</button>
+    </div>
+    <button class="link-btn" id="notif-mark-all-btn" type="button" style="margin-top:8px;">Mark all as read</button>
+
+    <ul class="entry-list" id="notif-list" style="margin-top:10px;">
+      <li class="empty-state">Loading…</li>
+    </ul>
+    <div class="toast" id="notif-toast"></div>
+  </div>
+
+  <div class="card">
+    <h2>Referrals</h2>
+    <div class="sub">Share your link — when someone you referred completes their first payout, you both get rewarded.</div>
+
+    <div class="url-box" id="referral-url">generating link…</div>
+    <div class="entry" style="margin-top:14px;">
+      <span>Reward per referral<br><span class="entry-time">Paid out on their first successful payout</span></span>
+      <span class="entry-amt in" id="referral-reward-amt">—</span>
+    </div>
+
+    <div class="sub-heading">Your referrals</div>
+    <ul class="entry-list" id="referral-list" style="margin-top:10px;">
+      <li class="empty-state">Loading…</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>Push notifications</h2>
+    <div class="sub">Get a browser push alert the moment a tip, payout, or dispute update comes in — even when the dashboard isn't open.</div>
+
+    <div class="stamp-line" style="display:flex;">
+      <span class="dot" id="push-status-dot"></span>
+      <span id="push-status-text">Checking status…</span>
+    </div>
+
+    <button class="btn-primary" id="push-enable-btn" type="button" style="margin-top:12px;">Enable push notifications</button>
+    <button class="btn-ghost" id="push-disable-btn" type="button" style="margin-top:12px; display:none;">Turn off push notifications</button>
+    <div class="toast" id="push-toast"></div>
+  </div>
+
+  <div class="card">
+    <h2>Tax info</h2>
+    <div class="sub">Self-reported for your own records — not e-filed. Only the last 4 digits of your tax ID are ever stored.</div>
+
+    <div id="tax-status-line" class="stamp-line" style="display:none;">
+      <span class="dot" id="tax-status-dot"></span>
+      <span id="tax-status-text">—</span>
+    </div>
+
+    <div class="field">
+      <label for="tax-legal-name">Legal name</label>
+      <input type="text" id="tax-legal-name" placeholder="Jane A. Doe" maxlength="200">
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label for="tax-country">Tax country (2-letter code)</label>
+        <input type="text" id="tax-country" placeholder="US" maxlength="2">
+      </div>
+      <div class="field">
+        <label for="tax-form-type">Form type</label>
+        <select id="tax-form-type">
+          <option value="W9">W9</option>
+          <option value="W8BEN">W8BEN</option>
+          <option value="W8BENE">W8BENE</option>
+          <option value="OTHER">Other</option>
+        </select>
+      </div>
+    </div>
+    <div class="field">
+      <label for="tax-id-input">Tax ID (SSN / EIN / TIN)</label>
+      <input type="text" id="tax-id-input" placeholder="Only the last 4 digits are stored">
+    </div>
+    <button class="btn-primary" id="tax-submit-btn" type="button">Submit tax info</button>
+    <div class="toast" id="tax-toast"></div>
+
+    <div class="sub-heading">Annual statement</div>
+    <div class="field-row" style="align-items:flex-end;">
+      <div class="field" style="margin-bottom:0;">
+        <label for="tax-year-input">Year</label>
+        <input type="number" id="tax-year-input" placeholder="2026" min="2020">
+      </div>
+      <button class="btn-ghost" id="tax-statement-btn" type="button" style="margin-bottom:14px;">View statement</button>
+    </div>
+    <div id="tax-statement-result" class="url-box" style="display:none;"></div>
+  </div>
+
+  <div class="card">
+    <h2>API keys</h2>
+    <div class="sub">Read-only keys for the public API (see /api-docs.html). Send as the <code>X-API-Key</code> header.</div>
+
+    <div id="key-reveal-block" style="display:none;">
+      <div class="key-reveal" id="key-reveal-text"></div>
+      <div class="warn-text">Save this now — it will not be shown again.</div>
+    </div>
+
+    <div class="field">
+      <label for="key-label-input">Label (optional)</label>
+      <input type="text" id="key-label-input" placeholder="My analytics script" maxlength="80">
+    </div>
+    <button class="btn-primary" id="key-create-btn" type="button">Create new key</button>
+    <div class="toast" id="key-toast"></div>
+
+    <ul class="entry-list" id="key-list" style="margin-top:16px;">
+      <li class="empty-state">Loading…</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>Developer webhooks</h2>
+    <div class="sub">Get a signed POST to your own server the moment a tip lands or a goal completes. See the event catalog for payload shapes.</div>
+
+    <div id="webhook-status-line" class="stamp-line" style="display:none;">
+      <span class="dot" id="webhook-status-dot"></span>
+      <span id="webhook-status-text">—</span>
+    </div>
+
+    <div id="webhook-secret-reveal" style="display:none;">
+      <div class="key-reveal" id="webhook-secret-text"></div>
+      <div class="warn-text">Save this now — it will not be shown again in full.</div>
+    </div>
+
+    <div class="field">
+      <label for="webhook-url-input">Endpoint URL</label>
+      <input type="text" id="webhook-url-input" placeholder="https://yourserver.com/bayacash-webhook">
+    </div>
+    <button class="btn-primary" id="webhook-save-btn" type="button">Save webhook</button>
+    <div class="toast" id="webhook-toast"></div>
+
+    <div id="webhook-actions" style="display:none; margin-top:14px;">
+      <button class="btn-ghost" id="webhook-test-btn" type="button">Send test event</button>
+      <button class="btn-ghost" id="webhook-rotate-btn" type="button">Rotate secret</button>
+      <button class="btn-ghost" id="webhook-toggle-btn" type="button">Disable</button>
+      <button class="link-btn" id="webhook-delete-btn" type="button" style="margin-left:8px;">Remove webhook</button>
+    </div>
+
+    <div class="sub-heading">Recent deliveries</div>
+    <ul class="entry-list" id="webhook-deliveries-list" style="margin-top:10px;">
+      <li class="empty-state">Loading…</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>Co-stream split tips</h2>
+    <div class="sub">Pair up with another creator so fan tips split live between you both, through one shared checkout link.</div>
+
+    <div class="field">
+      <label for="costream-partner-input">Invite a co-streamer (their username)</label>
+      <input type="text" id="costream-partner-input" placeholder="their_username">
+    </div>
+    <button class="btn-primary" id="costream-invite-btn" type="button">Send invite</button>
+    <div class="toast" id="costream-invite-toast"></div>
+
+    <ul class="entry-list" id="costream-list" style="margin-top:16px;">
+      <li class="empty-state">Loading…</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>Monthly subscribers</h2>
+    <div class="sub">Recurring card tips — fans commit once, billed automatically every month. Share this link anywhere you'd share your tip link.</div>
+    <div class="url-box" id="subscribe-url">generating link…</div>
+
+    <div class="entry" style="margin-top:14px;">
+      <span>Monthly recurring revenue<br><span class="entry-time">Active subscribers only</span></span>
+      <span class="entry-amt in" id="subscribers-mrr">—</span>
+    </div>
+
+    <ul class="entry-list" id="subscribers-list" style="margin-top:10px;">
+      <li class="empty-state">Loading…</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>Messages</h2>
+    <div class="sub">From fans who've tipped you at least once. Updates live — no need to refresh.</div>
+    <ul class="entry-list" id="convo-list">
+      <li class="empty-state">Loading…</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>Recent withdrawals</h2>
+    <div class="sub">Last few payout requests from your account.</div>
+    <ul class="entry-list" id="history-list">
+      <li class="empty-state">Loading…</li>
+    </ul>
+  </div>
+
+  <div class="card" id="crypto-card">
+    <h2>Crypto</h2>
+    <div class="sub">Your 88% share of every crypto tip — credited instantly, no hold period.</div>
+
+    <!-- Always-visible summary — this is what "just Crypto" means on the -->
+    <!-- main dashboard. Tapping it reveals the per-coin breakdown below. -->
+    <div class="entry" id="crypto-summary-row" style="cursor:pointer;">
+      <span>Crypto balance<br><span class="entry-time" id="crypto-summary-sub">Loading…</span></span>
+      <span class="entry-amt in" id="crypto-summary-toggle">Manage →</span>
+    </div>
+
+    <div id="crypto-details" style="display:none;margin-top:18px;">
+
+      <div id="crypto-balances-list"><div class="empty-state">Loading…</div></div>
+
+      <!-- Consolidation — only shown when balance is scattered across >1 coin -->
+      <div id="crypto-convert-box" style="display:none;margin-top:16px;padding-top:16px;border-top:1px solid var(--line);">
+        <div class="field">
+          <label for="crypto-convert-to">Convert everything into one coin</label>
+          <select id="crypto-convert-to"><option value="">Choose a coin to consolidate into</option></select>
+        </div>
+        <button class="btn-primary" id="crypto-convert-quote-btn" type="button">Get conversion quote</button>
+        <div id="crypto-convert-quote-result" style="display:none;margin-top:12px;"></div>
+        <div class="field" id="crypto-convert-pin-row" style="display:none;margin-top:12px;">
+          <label for="crypto-convert-pin">Payout PIN</label>
+          <input type="password" id="crypto-convert-pin" placeholder="••••" inputmode="numeric" maxlength="6">
+        </div>
+        <button class="btn-primary" id="crypto-convert-confirm-btn" type="button" style="display:none;margin-top:8px;">Confirm conversion</button>
+        <div class="figure-note">You pay NOWPayments' ~0.5% conversion fee — it's deducted from the coin you're converting into. BayaCash never touches this fee.</div>
+        <div class="toast" id="crypto-convert-toast"></div>
+      </div>
+
+      <div class="field" style="margin-top:16px;">
+        <label for="crypto-coin-select">Coin</label>
+        <select id="crypto-coin-select"><option value="">Select a coin</option></select>
+      </div>
+      <div class="field">
+        <label for="crypto-address-input">Withdrawal wallet address</label>
+        <input type="text" id="crypto-address-input" placeholder="Paste your wallet address for the selected coin">
+      </div>
+      <button class="btn-primary" id="crypto-address-save-btn" type="button">Save address</button>
+      <div class="toast" id="crypto-address-toast"></div>
+
+      <div class="field" style="margin-top:18px;">
+        <label for="crypto-wd-amount">Withdraw amount (leave blank for full balance)</label>
+        <input type="number" id="crypto-wd-amount" placeholder="0.00000000" min="0" step="0.00000001">
+      </div>
+      <div class="field">
+        <label for="crypto-wd-pin">Payout PIN</label>
+        <input type="password" id="crypto-wd-pin" placeholder="••••" inputmode="numeric" maxlength="6">
+      </div>
+      <button class="btn-primary" id="crypto-wd-quote-btn" type="button">Get quote</button>
+
+      <div id="crypto-wd-quote-result" style="display:none;margin-top:14px;">
+        <div class="stamp-line"><span class="dot ok"></span><span id="crypto-wd-quote-text">—</span></div>
+        <button class="btn-primary" id="crypto-wd-confirm-btn" type="button" style="margin-top:12px;">Confirm withdrawal</button>
+      </div>
+
+      <div class="toast" id="crypto-wd-toast"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Crypto tip history</h2>
+    <div class="sub">Recent crypto tips credited to your balance (88% share shown; fan paid the network fee).</div>
+    <ul class="entry-list" id="crypto-history-list">
+      <li class="empty-state">Loading…</li>
+    </ul>
+  </div>
+
+</div>
+
+<!-- Messages modal — one conversation thread at a time. Kept outside .sheet
+     since it's a fixed full-screen overlay, not part of the ledger flow. -->
+<div class="modal-bg" id="messages-modal-bg">
+  <div class="modal-box">
+    <div class="modal-head">
+      <div class="title" id="thread-title">—</div>
+      <span class="close-x" id="thread-close-btn">✕</span>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-ghost" id="thread-block-btn" type="button">Block</button>
+      <button class="btn-ghost" id="thread-report-btn" type="button">Report</button>
+    </div>
+    <div class="thread" id="thread-messages"></div>
+    <div class="thread-blocked-note" id="thread-blocked-note" style="display:none;"></div>
+    <div class="thread-input" id="thread-input-row">
+      <input type="text" id="thread-text-input" placeholder="Write a reply…" maxlength="2000">
+      <label class="btn-ghost" style="display:flex;align-items:center;cursor:pointer;">
+        📎<input type="file" id="thread-attach-input" accept="image/png,image/jpeg,image/webp,image/gif" style="display:none;">
+      </label>
+      <button id="thread-send-btn" type="button">Send</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = window.location.origin;
+const authToken = localStorage.getItem('baya_auth_token');
+
+if(!authToken){
+  window.location.href = '/login.html';
+}
+
+let lastQuote = null;
+let authUsername = null;
+let lastCreatorCurrency = null;
+
+function showToast(id, text, ok){
+  const el = document.getElementById(id);
+  el.textContent = text;
+  el.className = 'toast show ' + (ok ? 'ok' : 'err');
+}
+
+async function api(path, opts={}){
+  const res = await fetch(API + path, {
+    ...opts,
+    headers: {
+      'Authorization': 'Bearer ' + authToken,
+      'Content-Type': 'application/json',
+      ...(opts.headers || {})
+    }
+  });
+  const data = await res.json();
+  if(!res.ok) throw new Error(data.message || 'Request failed.');
+  return data;
+}
+
+async function loadDashboard(){
+  try{
+    const data = await api('/api/payouts/config');
+    const c = data.creator;
+    document.getElementById('display-username').textContent = c.username;
+    authUsername = c.username;
+    lastCreatorCurrency = c.currency;
+
+    // c.fiatBalance is { total, instant, cardHeld, withdrawable, currency } —
+    // the figure at the top shows the withdrawable (instant) amount,
+    // since that's what "Available balance" means to the creator.
+    // NOTE: this used to read c.balance, which the API never returns —
+    // the fiat numbers silently failed to load. Fixed to read c.fiatBalance.
+    document.getElementById('display-balance').textContent =
+      Number(c.fiatBalance.withdrawable).toLocaleString(undefined,{minimumFractionDigits:2, maximumFractionDigits:2});
+    document.getElementById('display-currency').textContent = c.currency;
+    document.getElementById('display-country').textContent = c.country;
+
+    document.getElementById('display-instant-balance').textContent =
+      Number(c.fiatBalance.instant).toLocaleString(undefined,{minimumFractionDigits:2, maximumFractionDigits:2});
+    document.getElementById('display-instant-currency').textContent = c.currency;
+
+    document.getElementById('display-card-balance').textContent =
+      Number(c.fiatBalance.cardHeld).toLocaleString(undefined,{minimumFractionDigits:2, maximumFractionDigits:2});
+    document.getElementById('display-card-currency').textContent = c.currency;
+
+    // If there are held transactions, show the soonest release date in the note
+    if (c.heldTransactions && c.heldTransactions.length > 0) {
+      const soonest = new Date(c.heldTransactions[0].releaseAt);
+      document.getElementById('card-hold-note').textContent =
+        `${c.heldTransactions.length} tip(s) held — next release ${soonest.toLocaleDateString(undefined,{month:'short',day:'numeric'})}.`;
+    }
+
+    if(c.payoutConfig && c.payoutConfig.method){
+      document.getElementById('payout-method').value = c.payoutConfig.method;
+      document.getElementById('payout-destination').value = c.payoutConfig.destination || '';
+      document.getElementById('payout-bankcode').value = c.payoutConfig.bankCode || '';
+    }
+
+    document.getElementById('widget-url').textContent =
+      window.location.origin + '/widget.html?token=' + c.widgetToken;
+    document.getElementById('subscribe-url').textContent =
+      window.location.origin + '/subscribe.html?u=' + encodeURIComponent(c.username);
+
+    loadHistory(c.username);
+    loadCrypto(c);
+    loadSubscribers(c.username);
+    loadCoStreams(c.username);
+    loadGoal();
+    loadAnalytics(30);
+    loadLeaderboard(c.username, 'all');
+    loadTeam();
+    loadTaxInfo();
+    loadApiKeys();
+    loadNotifications();
+    loadReferrals();
+    initPush();
+    loadLivestream();
+    loadWebhookConfig();
+    loadProducts(c.username);
+
+  }catch(err){
+    if(String(err.message).toLowerCase().includes('token')){
+      localStorage.removeItem('baya_auth_token');
+      window.location.href = '/login.html';
+    }
+  }
+}
+
+async function loadHistory(username){
+  const list = document.getElementById('history-list');
+  try{
+    // GET /api/payouts/history/:username is JWT-only — the backend deliberately
+    // does not require the PIN here (PIN is only enforced on routes that move
+    // money, like /withdraw). No PIN gate or POST body needed.
+    const data = await api('/api/payouts/history/' + username);
+    if(!data.withdrawals || data.withdrawals.length === 0){
+      list.innerHTML = '<li class="empty-state">No withdrawals yet.</li>';
+      return;
+    }
+    list.innerHTML = data.withdrawals.slice().reverse().slice(0,8).map(w => {
+      const date = new Date(w.timestamp).toLocaleDateString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+      return '<li class="entry"><span>' + w.status + '<br><span class="entry-time">' + date + '</span></span>' +
+             '<span class="entry-amt">' + Number(w.creatorReceives).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}) + ' ' + w.currency + '</span></li>';
+    }).join('');
+  }catch(err){
+    list.innerHTML = '<li class="empty-state">Could not load withdrawal history.</li>';
+  }
+}
+
+async function loadSubscribers(username){
+  const list = document.getElementById('subscribers-list');
+  const mrrEl = document.getElementById('subscribers-mrr');
+  try{
+    const data = await api('/api/subscriptions/' + encodeURIComponent(username));
+    mrrEl.textContent = data.subscribers.length
+      ? Number(data.monthlyRecurringRevenue).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}) + ' ' + (data.subscribers[0].currency || '')
+      : '0.00';
+
+    if(!data.subscribers || data.subscribers.length === 0){
+      list.innerHTML = '<li class="empty-state">No subscribers yet — share your link above.</li>';
+      return;
+    }
+    list.innerHTML = data.subscribers.map(s => {
+      const label = s.fanName || s.fanEmail || 'Anonymous fan';
+      const statusText = s.status === 'past_due' ? 'Payment failed — retrying' :
+                         s.cancelAtPeriodEnd ? 'Cancelling at period end' : 'Active';
+      const renewal = s.currentPeriodEnd
+        ? new Date(s.currentPeriodEnd).toLocaleDateString(undefined,{month:'short',day:'numeric'})
+        : '—';
+      return '<li class="entry"><span>' + label + '<br><span class="entry-time">' + statusText + ' · renews ' + renewal + '</span></span>' +
+             '<span class="entry-amt in">' + Number(s.creatorReceives).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}) + ' ' + s.currency + '/mo</span></li>';
+    }).join('');
+  }catch(err){
+    list.innerHTML = '<li class="empty-state">Could not load subscribers.</li>';
+  }
+}
+
+// ── Co-stream pairings ──────────────────────────────────────────────────
+// GET /api/costream/mine returns every pairing (any status) this creator is
+// part of — { slug, creatorA, creatorB, status } with creatorA/creatorB as
+// plain username strings (routes/costream.js / db.rowToCoStream()), not the
+// {username, region} objects the fan-facing /co/:slug/config route returns.
+async function loadCoStreams(username){
+  const list = document.getElementById('costream-list');
+  try{
+    const data = await api('/api/costream/mine');
+    if(!data.coStreams || data.coStreams.length === 0){
+      list.innerHTML = '<li class="empty-state">No co-streams yet — invite another creator above.</li>';
+      return;
+    }
+    list.innerHTML = data.coStreams.map(cs => renderCoStreamRow(cs, username)).join('');
+    attachCoStreamRowHandlers();
+  }catch(err){
+    list.innerHTML = '<li class="empty-state">Could not load co-streams.</li>';
+  }
+}
+
+function renderCoStreamRow(cs, username){
+  const partner = cs.creatorA === username ? cs.creatorB : cs.creatorA;
+  const iAmInviter = cs.creatorA === username; // creator A is whoever sent the invite
+
+  if(cs.status === 'active'){
+    const link = window.location.origin + '/co/' + cs.slug;
+    return '<li class="entry" style="display:block;">' +
+      '<div style="display:flex;justify-content:space-between;align-items:baseline;">' +
+        '<span>@' + partner + '<br><span class="entry-time"><span class="dot ok" style="display:inline-block;margin-right:5px;"></span>Active</span></span>' +
+        '<button class="btn-ghost costream-revoke-btn" data-slug="' + cs.slug + '" type="button">End pairing</button>' +
+      '</div>' +
+      '<div class="url-box" style="margin-top:10px;margin-bottom:0;">' + link + '</div>' +
+    '</li>';
+  }
+
+  if(cs.status === 'pending' && iAmInviter){
+    return '<li class="entry">' +
+      '<span>@' + partner + '<br><span class="entry-time">Invite sent — waiting for them to accept</span></span>' +
+      '<button class="btn-ghost costream-revoke-btn" data-slug="' + cs.slug + '" type="button">Cancel</button>' +
+    '</li>';
+  }
+
+  if(cs.status === 'pending' && !iAmInviter){
+    return '<li class="entry" style="display:block;">' +
+      '<div style="display:flex;justify-content:space-between;align-items:baseline;">' +
+        '<span>@' + partner + '<br><span class="entry-time">Invited you to co-stream</span></span>' +
+      '</div>' +
+      '<div style="display:flex;gap:8px;margin-top:10px;">' +
+        '<button class="btn-primary costream-accept-btn" data-slug="' + cs.slug + '" type="button" style="width:auto;flex:1;">Accept</button>' +
+        '<button class="btn-ghost costream-revoke-btn" data-slug="' + cs.slug + '" type="button" style="flex:1;">Decline</button>' +
+      '</div>' +
+    '</li>';
+  }
+
+  // revoked — kept in the list for history, no actions
+  return '<li class="entry"><span>@' + partner + '<br><span class="entry-time">Ended</span></span></li>';
+}
+
+function attachCoStreamRowHandlers(){
+  document.querySelectorAll('.costream-accept-btn').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      try{
+        await api('/api/costream/' + encodeURIComponent(btn.dataset.slug) + '/accept', { method:'POST' });
+        loadCoStreams(document.getElementById('display-username').textContent);
+      }catch(err){
+        alert(err.message);
+        btn.disabled = false;
+      }
+    });
+  });
+
+  document.querySelectorAll('.costream-revoke-btn').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      try{
+        await api('/api/costream/' + encodeURIComponent(btn.dataset.slug) + '/revoke', { method:'POST' });
+        loadCoStreams(document.getElementById('display-username').textContent);
+      }catch(err){
+        alert(err.message);
+        btn.disabled = false;
+      }
+    });
+  });
+}
+
+document.getElementById('costream-invite-btn').addEventListener('click', async () => {
+  const btn = document.getElementById('costream-invite-btn');
+  const input = document.getElementById('costream-partner-input');
+  const partnerUsername = input.value.trim().replace(/^@/, '');
+
+  if(!partnerUsername){
+    showToast('costream-invite-toast', 'Enter the username you want to co-stream with.', false);
+    return;
+  }
+
+  btn.disabled = true;
+  try{
+    const data = await api('/api/costream', { method:'POST', body: JSON.stringify({ partnerUsername }) });
+    showToast('costream-invite-toast', 'Invite sent to @' + data.coStream.creatorB + '.', true);
+    input.value = '';
+    loadCoStreams(document.getElementById('display-username').textContent);
+  }catch(err){
+    showToast('costream-invite-toast', err.message, false);
+  }finally{
+    btn.disabled = false;
+  }
+});
+
+// ── Tip goal ─────────────────────────────────────────────────────────────
+async function loadGoal(){
+  try{
+    const username = document.getElementById('display-username').textContent;
+    const data = await api('/api/goals/' + encodeURIComponent(username));
+    renderGoal(data.goal);
+  }catch(err){
+    // No active goal or fetch failed — fall back to the "set a goal" form.
+    renderGoal(null);
+  }
+}
+
+function renderGoal(goal){
+  const activeBlock = document.getElementById('goal-active-block');
+  const formBlock = document.getElementById('goal-form-block');
+
+  if(goal && goal.status === 'active'){
+    activeBlock.style.display = 'block';
+    formBlock.style.display = 'none';
+
+    const target = Number(goal.targetAmount) || 0;
+    const current = Number(goal.currentAmount) || 0;
+    const pct = target > 0 ? Math.min(100, Math.round((current / target) * 100)) : 0;
+
+    document.getElementById('goal-pct-label').textContent = pct + '%';
+    document.getElementById('goal-bar-fill').style.width = pct + '%';
+    document.getElementById('goal-label-text').textContent = goal.label;
+    document.getElementById('goal-current-amt').textContent = current.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+    document.getElementById('goal-target-amt').textContent = target.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+    document.getElementById('goal-currency').textContent = goal.currency || '';
+  }else{
+    activeBlock.style.display = 'none';
+    formBlock.style.display = 'block';
+  }
+}
+
+document.getElementById('goal-set-btn').addEventListener('click', async () => {
+  const btn = document.getElementById('goal-set-btn');
+  const label = document.getElementById('goal-label-input').value.trim();
+  const targetAmount = document.getElementById('goal-target-input').value;
+
+  if(!label){
+    showToast('goal-toast', 'Give your goal a label.', false);
+    return;
+  }
+  if(!targetAmount || Number(targetAmount) <= 0){
+    showToast('goal-toast', 'Enter a valid target amount.', false);
+    return;
+  }
+
+  btn.disabled = true;
+  try{
+    await api('/api/goals', { method:'POST', body: JSON.stringify({ label, targetAmount: Number(targetAmount) }) });
+    document.getElementById('goal-label-input').value = '';
+    document.getElementById('goal-target-input').value = '';
+    showToast('goal-toast', 'Goal set — live on your overlay now.', true);
+    loadGoal();
+  }catch(err){
+    showToast('goal-toast', err.message, false);
+  }finally{
+    btn.disabled = false;
+  }
+});
+
+document.getElementById('goal-reset-btn').addEventListener('click', async () => {
+  const btn = document.getElementById('goal-reset-btn');
+  btn.disabled = true;
+  try{
+    await api('/api/goals/reset', { method:'POST' });
+    showToast('goal-toast', 'Goal reset.', true);
+    loadGoal();
+  }catch(err){
+    showToast('goal-toast', err.message, false);
+  }finally{
+    btn.disabled = false;
+  }
+});
+
+// ── Performance (creator analytics) ─────────────────────────────────────
+async function loadAnalytics(days){
+  try{
+    const data = await api('/api/analytics/me?days=' + encodeURIComponent(days));
+    renderAnalytics(data.metrics);
+  }catch(err){
+    showToast('analytics-toast', err.message, false);
+  }
+}
+
+function renderAnalytics(m){
+  document.getElementById('an-total-earned').textContent = Number(m.summary.totalEarned).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+  document.getElementById('an-tip-count').textContent = m.summary.tipCount;
+  document.getElementById('an-avg-tip').textContent = Number(m.summary.averageTip).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+  document.getElementById('an-supporters').textContent = m.summary.uniqueSupporters;
+
+  // Sparkline — one bar per day in the series, height scaled to the max day.
+  const spark = document.getElementById('an-spark-row');
+  const maxEarned = Math.max(1, ...m.dailySeries.map(d => Number(d.earned)));
+  spark.innerHTML = m.dailySeries.map(d => {
+    const h = Math.max(2, Math.round((Number(d.earned) / maxEarned) * 70));
+    const hasValue = Number(d.earned) > 0 ? ' has-value' : '';
+    const dateLabel = new Date(d.date).toLocaleDateString(undefined,{month:'short',day:'numeric'});
+    return '<div class="spark-bar' + hasValue + '" style="height:' + h + 'px;" title="' + dateLabel + ': ' + d.earned + '"></div>';
+  }).join('');
+
+  const supportersList = document.getElementById('an-top-supporters');
+  if(!m.topSupporters || m.topSupporters.length === 0){
+    supportersList.innerHTML = '<li class="empty-state">No tips in this range yet.</li>';
+  }else{
+    supportersList.innerHTML = m.topSupporters.map(s =>
+      '<li class="entry"><span>' + escapeHtml(s.displayName) + '<br><span class="entry-time">' + s.count + ' tip' + (s.count === 1 ? '' : 's') + '</span></span>' +
+      '<span class="entry-amt in">' + Number(s.earned).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}) + '</span></li>'
+    ).join('');
+  }
+
+  const giftsList = document.getElementById('an-top-gifts');
+  if(!m.topGifts || m.topGifts.length === 0){
+    giftsList.innerHTML = '<li class="empty-state">No gift tips yet.</li>';
+  }else{
+    giftsList.innerHTML = m.topGifts.map(g =>
+      '<li class="entry"><span>' + escapeHtml(g.giftName) + '<br><span class="entry-time">' + g.count + ' sent</span></span>' +
+      '<span class="entry-amt in">' + Number(g.earned).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}) + '</span></li>'
+    ).join('');
+  }
+}
+
+document.getElementById('analytics-range-toggle').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-days]');
+  if(!btn) return;
+  document.querySelectorAll('#analytics-range-toggle button').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  loadAnalytics(Number(btn.dataset.days));
+});
+
+// ── Leaderboard ──────────────────────────────────────────────────────────
+async function loadLeaderboard(username, period){
+  const list = document.getElementById('lb-list');
+  try{
+    const data = await api('/api/leaderboard/' + encodeURIComponent(username) + '?period=' + encodeURIComponent(period));
+    if(!data.entries || data.entries.length === 0){
+      list.innerHTML = '<li class="empty-state">No tips in this period yet.</li>';
+      return;
+    }
+    list.innerHTML = data.entries.map(e =>
+      '<li class="lb-row"><span class="lb-rank">#' + e.rank + '</span>' +
+      '<span class="lb-name">' + escapeHtml(e.name) + '<br><span class="entry-time">' + e.tipCount + ' tip' + (e.tipCount === 1 ? '' : 's') + '</span></span>' +
+      '<span class="lb-amt">' + Number(e.total).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}) + ' ' + (data.currency || '') + '</span></li>'
+    ).join('');
+  }catch(err){
+    list.innerHTML = '<li class="empty-state">Could not load leaderboard.</li>';
+  }
+}
+
+document.getElementById('lb-period-toggle').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-period]');
+  if(!btn) return;
+  document.querySelectorAll('#lb-period-toggle button').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const username = document.getElementById('display-username').textContent;
+  loadLeaderboard(username, btn.dataset.period);
+});
+
+// ── Team ──────────────────────────────────────────────────────────────────
+async function loadTeam(){
+  const list = document.getElementById('team-list');
+  try{
+    const data = await api('/api/team/members');
+    if(!data.members || data.members.length === 0){
+      list.innerHTML = '<li class="empty-state">No team members yet — invite one above.</li>';
+      return;
+    }
+    list.innerHTML = data.members.map(m => renderTeamRow(m)).join('');
+    attachTeamRowHandlers();
+  }catch(err){
+    list.innerHTML = '<li class="empty-state">Could not load team members.</li>';
+  }
+}
+
+function renderTeamRow(m){
+  const pillClass = m.status === 'active' ? 'active' : (m.status === 'invited' ? 'invited' : 'revoked');
+  const lastLogin = m.lastLoginAt ? new Date(m.lastLoginAt).toLocaleDateString(undefined,{month:'short',day:'numeric'}) : 'never logged in';
+  const roleSelect = m.status === 'revoked' ? '' :
+    '<select class="team-role-change" data-id="' + m.id + '">' +
+      '<option value="viewer"' + (m.role === 'viewer' ? ' selected' : '') + '>Viewer</option>' +
+      '<option value="manager"' + (m.role === 'manager' ? ' selected' : '') + '>Manager</option>' +
+    '</select>';
+  const revokeBtn = m.status === 'revoked' ? '' :
+    '<button class="link-btn team-revoke-btn" data-id="' + m.id + '" type="button">Revoke</button>';
+
+  return '<li class="row-flex"><span>' + escapeHtml(m.email) +
+    '<br><span class="entry-time">' + lastLogin + '</span></span>' +
+    '<span class="row-actions"><span class="pill ' + pillClass + '">' + m.status + '</span>' + roleSelect + revokeBtn + '</span></li>';
+}
+
+function attachTeamRowHandlers(){
+  document.querySelectorAll('.team-role-change').forEach(sel => {
+    sel.addEventListener('change', async () => {
+      sel.disabled = true;
+      try{
+        await api('/api/team/members/' + encodeURIComponent(sel.dataset.id) + '/role', {
+          method: 'PATCH', body: JSON.stringify({ role: sel.value }),
+        });
+        showToast('team-toast', 'Role updated.', true);
+      }catch(err){
+        showToast('team-toast', err.message, false);
+        loadTeam();
+      }finally{
+        sel.disabled = false;
+      }
+    });
+  });
+
+  document.querySelectorAll('.team-revoke-btn').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      if(!confirm('Revoke this team member\'s access?')) return;
+      btn.disabled = true;
+      try{
+        await api('/api/team/members/' + encodeURIComponent(btn.dataset.id) + '/revoke', { method: 'POST' });
+        showToast('team-toast', 'Access revoked.', true);
+        loadTeam();
+      }catch(err){
+        showToast('team-toast', err.message, false);
+        btn.disabled = false;
+      }
+    });
+  });
+}
+
+// ═══════════════════════════ NOTIFICATIONS ═══════════════════════════
+
+let notifFilter = 'all';
+
+async function loadNotifications(){
+  const list = document.getElementById('notif-list');
+  try{
+    const unreadOnly = notifFilter === 'unread';
+    const data = await api('/api/notifications?limit=50' + (unreadOnly ? '&unread=true' : ''));
+    renderNotifications(data.notifications || []);
+    refreshNotifBadge();
+  }catch(err){
+    list.innerHTML = '<li class="empty-state">Could not load notifications.</li>';
+  }
+}
+
+function renderNotifications(items){
+  const list = document.getElementById('notif-list');
+  if(!items.length){
+    list.innerHTML = '<li class="empty-state">' + (notifFilter === 'unread' ? 'No unread notifications.' : 'Nothing yet — tips, payouts, and disputes will show up here.') + '</li>';
+    return;
+  }
+  list.innerHTML = items.map(n => renderNotifRow(n)).join('');
+  document.querySelectorAll('.notif-read-btn').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      try{
+        await api('/api/notifications/' + encodeURIComponent(btn.dataset.id) + '/read', { method: 'POST' });
+        loadNotifications();
+      }catch(err){
+        showToast('notif-toast', err.message, false);
+        btn.disabled = false;
+      }
+    });
+  });
+}
+
+function renderNotifRow(n){
+  const when = new Date(n.created_at).toLocaleDateString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+  const unread = !n.read_at;
+  const readBtn = unread ? '<button class="link-btn notif-read-btn" data-id="' + n.id + '" type="button">Mark read</button>' : '';
+  return '<li class="row-flex"><span>' +
+    (unread ? '<span class="pill invited" style="margin-right:6px;">new</span>' : '') +
+    escapeHtml(n.title) +
+    (n.body ? '<br><span class="entry-time">' + escapeHtml(n.body) + '</span>' : '') +
+    '<br><span class="entry-time">' + when + '</span></span>' +
+    '<span class="row-actions">' + readBtn + '</span></li>';
+}
+
+async function refreshNotifBadge(){
+  try{
+    const data = await api('/api/notifications/unread-count');
+    const badge = document.getElementById('notif-unread-badge');
+    if(data.count > 0){
+      badge.style.display = 'inline-block';
+      badge.textContent = data.count > 99 ? '99+' : data.count;
+    } else {
+      badge.style.display = 'none';
+    }
+  }catch(err){ /* non-fatal */ }
+}
+
+document.querySelectorAll('#notif-filter-toggle button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#notif-filter-toggle button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    notifFilter = btn.dataset.filter;
+    loadNotifications();
+  });
+});
+
+document.getElementById('notif-mark-all-btn').addEventListener('click', async () => {
+  const btn = document.getElementById('notif-mark-all-btn');
+  btn.disabled = true;
+  try{
+    const data = await api('/api/notifications/read-all', { method: 'POST' });
+    showToast('notif-toast', (data.markedRead || 0) + ' marked as read.', true);
+    loadNotifications();
+  }catch(err){
+    showToast('notif-toast', err.message, false);
+  }finally{
+    btn.disabled = false;
+  }
+});
+
+// ═══════════════════════════ REFERRALS ═══════════════════════════
+
+async function loadReferrals(){
+  const list = document.getElementById('referral-list');
+  try{
+    const me = await api('/api/referrals/me');
+    document.getElementById('referral-url').textContent = me.referralLink;
+    document.getElementById('referral-reward-amt').textContent = me.rewardAmount;
+
+    const history = await api('/api/referrals/history');
+    const referred = history.referrals || [];
+    if(!referred.length){
+      list.innerHTML = '<li class="empty-state">No referrals yet — share your link above.</li>';
+      return;
+    }
+    list.innerHTML = referred.map(r => renderReferralRow(r)).join('');
+  }catch(err){
+    document.getElementById('referral-url').textContent = 'Could not load your referral link.';
+    list.innerHTML = '<li class="empty-state">Could not load referrals.</li>';
+  }
+}
+
+function renderReferralRow(r){
+  const pillClass = r.status === 'rewarded' ? 'active' : 'invited';
+  const when = new Date(r.created_at).toLocaleDateString(undefined,{month:'short',day:'numeric'});
+  return '<li class="row-flex"><span>@' + escapeHtml(r.referred_username) +
+    '<br><span class="entry-time">joined ' + when + '</span></span>' +
+    '<span class="row-actions"><span class="pill ' + pillClass + '">' + escapeHtml(r.status) + '</span></span></li>';
+}
+
+// ═══════════════════════════ PUSH NOTIFICATIONS ═══════════════════════════
+
+function urlBase64ToUint8Array(base64String){
+  const padding = '='.repeat((4 - base64String.length % 4) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const rawData = atob(base64);
+  const outputArray = new Uint8Array(rawData.length);
+  for (let i = 0; i < rawData.length; ++i) outputArray[i] = rawData.charCodeAt(i);
+  return outputArray;
+}
+
+function setPushStatus(text, dotClass){
+  document.getElementById('push-status-text').textContent = text;
+  document.getElementById('push-status-dot').className = 'dot' + (dotClass ? ' ' + dotClass : '');
+}
+
+async function initPush(){
+  if(!('serviceWorker' in navigator) || !('PushManager' in window)){
+    setPushStatus('Push notifications are not supported in this browser.');
+    document.getElementById('push-enable-btn').disabled = true;
+    return;
+  }
+  try{
+    const reg = await navigator.serviceWorker.getRegistration();
+    const sub = reg ? await reg.pushManager.getSubscription() : null;
+    if(sub){
+      setPushStatus('Push notifications are on.', 'ok');
+      document.getElementById('push-enable-btn').style.display = 'none';
+      document.getElementById('push-disable-btn').style.display = 'inline-block';
+    } else {
+      setPushStatus('Push notifications are off.', 'warn');
+      document.getElementById('push-enable-btn').style.display = 'inline-block';
+      document.getElementById('push-disable-btn').style.display = 'none';
+    }
+  }catch(err){
+    setPushStatus('Push notifications are off.', 'warn');
+  }
+}
+
+document.getElementById('push-enable-btn').addEventListener('click', async () => {
+  const btn = document.getElementById('push-enable-btn');
+  btn.disabled = true;
+  try{
+    if(!('serviceWorker' in navigator) || !('PushManager' in window)){
+      throw new Error('Push notifications are not supported in this browser.');
+    }
+    const perm = await Notification.requestPermission();
+    if(perm !== 'granted') throw new Error('Notification permission was not granted.');
+
+    const { publicKey } = await api('/api/push/vapid-public-key');
+    const reg = await navigator.serviceWorker.register('/sw.js');
+    const sub = await reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(publicKey),
+    });
+    await api('/api/push/subscribe', { method: 'POST', body: JSON.stringify({ subscription: sub.toJSON() }) });
+
+    showToast('push-toast', 'Push notifications enabled.', true);
+    initPush();
+  }catch(err){
+    showToast('push-toast', err.message, false);
+  }finally{
+    btn.disabled = false;
+  }
+});
+
+document.getElementById('push-disable-btn').addEventListener('click', async () => {
+  const btn = document.getElementById('push-disable-btn');
+  btn.disabled = true;
+  try{
+    const reg = await navigator.serviceWorker.getRegistration();
+    const sub = reg ? await reg.pushManager.getSubscription() : null;
+    if(sub){
+      await api('/api/push/unsubscribe', { method: 'POST', body: JSON.stringify({ endpoint: sub.endpoint }) });
+      await sub.unsubscribe();
+    }
+    showToast('push-toast', 'Push notifications turned off.', true);
+    initPush();
+  }catch(err){
+    showToast('push-toast', err.message, false);
+  }finally{
+    btn.disabled = false;
+  }
+});
+
+// ═══════════════════════════ LIVESTREAM ═══════════════════════════
+
+async function loadLivestream(){
+  const list = document.getElementById('livestream-list');
+  try{
+    const data = await api('/api/livestream/status');
+    const links = data.links || [];
+    if(!links.length){
+      list.innerHTML = '<li class="empty-state">No platforms linked yet.</li>';
+      return;
+    }
+    list.innerHTML = links.map(renderLivestreamRow).join('');
+    attachLivestreamRowHandlers();
+  }catch(err){
+    list.innerHTML = '<li class="empty-state">Could not load connected platforms.</li>';
+  }
+}
+
+function renderLivestreamRow(link){
+  const platformLabel = link.platform === 'twitch' ? 'Twitch' : 'YouTube';
+  const pillClass = link.isLive ? 'active' : 'revoked';
+  const statusText = link.isLive ? 'live now' : 'offline';
+  return '<li class="row-flex"><span>' + platformLabel + ' — ' + escapeHtml(link.platformLogin) +
+    '<br><span class="entry-time">' + statusText + '</span></span>' +
+    '<span class="row-actions"><span class="pill ' + pillClass + '">' + statusText + '</span>' +
+    '<button class="link-btn livestream-unlink-btn" data-platform="' + link.platform + '" type="button">Unlink</button></span></li>';
+}
+
+function attachLivestreamRowHandlers(){
+  document.querySelectorAll('.livestream-unlink-btn').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      if(!confirm('Unlink this platform?')) return;
+      btn.disabled = true;
+      try{
+        await api('/api/livestream/' + btn.dataset.platform + '/link', { method: 'DELETE' });
+        showToast('livestream-toast', 'Unlinked.', true);
+        loadLivestream();
+      }catch(err){
+        showToast('livestream-toast', err.message, false);
+        btn.disabled = false;
+      }
+    });
+  });
+}
+
+document.getElementById('twitch-link-btn').addEventListener('click', async () => {
+  const btn = document.getElementById('twitch-link-btn');
+  const twitchLogin = document.getElementById('twitch-login-input').value.trim();
+  if(!twitchLogin){
+    showToast('livestream-toast', 'Enter your Twitch username.', false);
+    return;
+  }
+  btn.disabled = true;
+  try{
+    await api('/api/livestream/twitch/link', { method: 'POST', body: JSON.stringify({ twitchLogin }) });
+    showToast('livestream-toast', 'Twitch channel linked.', true);
+    document.getElementById('twitch-login-input').value = '';
+    loadLivestream();
+  }catch(err){
+    showToast('livestream-toast', err.message, false);
+  }finally{
+    btn.disabled = false;
+  }
+});
+
+document.getElementById('youtube-link-btn').addEventListener('click', async () => {
+  const btn = document.getElementById('youtube-link-btn');
+  const channel = document.getElementById('youtube-channel-input').value.trim();
+  if(!channel){
+    showToast('livestream-toast', 'Enter your YouTube handle or channel ID.', false);
+    return;
+  }
+  btn.disabled = true;
+  try{
+    await api('/api/livestream/youtube/link', { method: 'POST', body: JSON.stringify({ channel }) });
+    showToast('livestream-toast', 'YouTube channel linked.', true);
+    document.getElementById('youtube-channel-input').value = '';
+    loadLivestream();
+  }catch(err){
+    showToast('livestream-toast', err.message, false);
+  }finally{
+    btn.disabled = false;
+  }
+});
+
+// ═══════════════════════════ DIGITAL PRODUCTS ═══════════════════════════
+// Opt-in feature — this list starts empty for every creator (BayaCash is a
+// tipping platform by default). The products overlay card only appears once
+// there's at least one product in ANY status, so a creator who's mid-setup
+// (e.g. just added a draft, file still uploading) already sees where their
+// link will show up rather than it silently unlocking later.
+
+const PRODUCT_STATUS_LABEL = { draft: 'Draft', active: 'Live', archived: 'Archived' };
+
+async function loadProducts(username){
+  const list = document.getElementById('products-list');
+  const overlayCard = document.getElementById('products-overlay-card');
+  try{
+    const data = await api('/api/products/manage/mine');
+    const products = data.products || [];
+
+    if(!products.length){
+      list.innerHTML = '<li class="empty-state">No products yet — add one below.</li>';
+      overlayCard.style.display = 'none';
+      return;
+    }
+
+    list.innerHTML = products.map(renderProductRow).join('');
+    attachProductRowHandlers();
+
+    overlayCard.style.display = '';
+    document.getElementById('products-widget-url').textContent =
+      window.location.origin + '/tip/' + encodeURIComponent(username) + '/products';
+    document.getElementById('products-png-url').textContent =
+      window.location.origin + '/tip/' + encodeURIComponent(username) + '/products?download=png';
+  }catch(err){
+    list.innerHTML = '<li class="empty-state">Could not load your products.</li>';
+  }
+}
+
+function renderProductRow(p){
+  const statusLabel = PRODUCT_STATUS_LABEL[p.status] || p.status;
+  const pillClass = p.status === 'active' ? 'active' : (p.status === 'archived' ? 'revoked' : 'invited');
+  const toggleLabel = p.status === 'active' ? 'Archive' : 'Publish';
+  const toggleTarget = p.status === 'active' ? 'archived' : 'active';
+  const priceText = Number(p.price).toLocaleString(undefined,{minimumFractionDigits:2, maximumFractionDigits:2});
+  return '<li class="row-flex"><span>' + escapeHtml(p.title) + ' — ' + escapeHtml(p.type) +
+    '<br><span class="entry-time">' + priceText + ' ' + escapeHtml(p.currency) + '</span></span>' +
+    '<span class="row-actions"><span class="pill ' + pillClass + '">' + statusLabel + '</span>' +
+    '<button class="link-btn product-toggle-btn" data-id="' + escapeHtml(p.productId) + '" data-target="' + toggleTarget + '" type="button">' + toggleLabel + '</button>' +
+    '<button class="link-btn product-delete-btn" data-id="' + escapeHtml(p.productId) + '" type="button">Delete</button></span></li>';
+}
+
+function attachProductRowHandlers(){
+  document.querySelectorAll('.product-toggle-btn').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      try{
+        await api('/api/products/manage/' + btn.dataset.id, {
+          method: 'PATCH', body: JSON.stringify({ status: btn.dataset.target }),
+        });
+        loadProducts(authUsername);
+      }catch(err){
+        showToast('products-toast', err.message, false);
+        btn.disabled = false;
+      }
+    });
+  });
+  document.querySelectorAll('.product-delete-btn').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      if(!confirm('Delete this product? This cannot be undone.')) return;
+      btn.disabled = true;
+      try{
+        await api('/api/products/manage/' + btn.dataset.id, { method: 'DELETE' });
+        showToast('products-toast', 'Product deleted.', true);
+        loadProducts(authUsername);
+      }catch(err){
+        showToast('products-toast', err.message, false);
+        btn.disabled = false;
+      }
+    });
+  });
+}
+
+document.getElementById('product-add-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById('product-add-btn');
+  const type = document.getElementById('product-type-input').value;
+  const title = document.getElementById('product-title-input').value.trim();
+  const price = document.getElementById('product-price-input').value;
+  const fileInput = document.getElementById('product-file-input');
+  const file = fileInput.files[0];
+  const coverInput = document.getElementById('product-cover-input');
+  const cover = coverInput.files[0];
+
+  if(!title || !price || !file || !cover){
+    showToast('products-toast', 'Fill in title, price, choose a file, and choose a cover image.', false);
+    return;
+  }
+
+  btn.disabled = true;
+  try{
+    const created = await api('/api/products/manage', {
+      method: 'POST',
+      body: JSON.stringify({ type, title, price, currency: lastCreatorCurrency }),
+    });
+
+    const formData = new FormData();
+    formData.append('file', file);
+    const uploadRes = await fetch(API + '/api/products/manage/' + created.product.productId + '/file', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + authToken },
+      body: formData,
+    });
+    const uploadData = await uploadRes.json();
+    if(!uploadRes.ok) throw new Error(uploadData.message || 'File upload failed.');
+
+    // Real cover art is required before a product can go live — this is
+    // what makes the storefront/overlay show the actual product instead
+    // of a generic music-note/bag glyph. Uploading it sets coverImageUrl
+    // server-side; PATCH below then only needs to flip status.
+    const coverFormData = new FormData();
+    coverFormData.append('file', cover);
+    const coverRes = await fetch(API + '/api/products/manage/' + created.product.productId + '/cover', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + authToken },
+      body: coverFormData,
+    });
+    const coverData = await coverRes.json();
+    if(!coverRes.ok) throw new Error(coverData.message || 'Cover image upload failed.');
+
+    // File + cover upload leaves status 'draft' — publish it so it
+    // actually shows on the storefront/overlay right away, matching what
+    // a creator expects from a single "Add product" action.
+    await api('/api/products/manage/' + created.product.productId, {
+      method: 'PATCH', body: JSON.stringify({ status: 'active' }),
+    });
+
+    showToast('products-toast', 'Product added.', true);
+    document.getElementById('product-add-form').reset();
+    loadProducts(authUsername);
+  }catch(err){
+    showToast('products-toast', err.message, false);
+  }finally{
+    btn.disabled = false;
+  }
+});
+
+// ═══════════════════════════ DEVELOPER WEBHOOKS ═══════════════════════════
+
+async function loadWebhookConfig(){
+  const statusLine = document.getElementById('webhook-status-line');
+  const actions = document.getElementById('webhook-actions');
+  try{
+    const data = await api('/api/creator-webhooks/config');
+    const w = data.webhook;
+    document.getElementById('webhook-url-input').value = w.url;
+    statusLine.style.display = 'flex';
+    document.getElementById('webhook-status-dot').className = 'dot ' + (w.enabled ? 'ok' : 'warn');
+    document.getElementById('webhook-status-text').textContent =
+      (w.enabled ? 'Enabled' : 'Disabled') + ' — secret ends in ' + w.secretLast4 +
+      (w.disabledReason ? ' — ' + w.disabledReason : '');
+    document.getElementById('webhook-toggle-btn').textContent = w.enabled ? 'Disable' : 'Enable';
+    actions.style.display = 'block';
+    loadWebhookDeliveries();
+  }catch(err){
+    statusLine.style.display = 'none';
+    actions.style.display = 'none';
+    document.getElementById('webhook-deliveries-list').innerHTML = '<li class="empty-state">No webhook configured yet.</li>';
+  }
+}
+
+async function loadWebhookDeliveries(){
+  const list = document.getElementById('webhook-deliveries-list');
+  try{
+    const data = await api('/api/creator-webhooks/deliveries');
+    const deliveries = data.deliveries || [];
+    if(!deliveries.length){
+      list.innerHTML = '<li class="empty-state">No deliveries yet.</li>';
+      return;
+    }
+    list.innerHTML = deliveries.map(renderWebhookDeliveryRow).join('');
+    attachWebhookDeliveryHandlers();
+  }catch(err){
+    list.innerHTML = '<li class="empty-state">Could not load deliveries.</li>';
+  }
+}
+
+function renderWebhookDeliveryRow(d){
+  const when = new Date(d.created_at).toLocaleDateString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+  const pillClass = d.status === 'delivered' || d.status === 'success' ? 'active' : (d.status === 'pending' ? 'invited' : 'revoked');
+  return '<li class="row-flex"><span>' + escapeHtml(d.event_type) +
+    (d.replayed_from ? ' <span class="entry-time">(replay)</span>' : '') +
+    '<br><span class="entry-time">' + when + (d.last_error ? ' — ' + escapeHtml(d.last_error) : '') + '</span></span>' +
+    '<span class="row-actions"><span class="pill ' + pillClass + '">' + escapeHtml(d.status) + '</span>' +
+    '<button class="link-btn webhook-replay-btn" data-id="' + d.id + '" type="button">Replay</button></span></li>';
+}
+
+function attachWebhookDeliveryHandlers(){
+  document.querySelectorAll('.webhook-replay-btn').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      try{
+        await api('/api/creator-webhooks/deliveries/' + encodeURIComponent(btn.dataset.id) + '/replay', { method: 'POST' });
+        showToast('webhook-toast', 'Delivery replayed.', true);
+        loadWebhookDeliveries();
+      }catch(err){
+        showToast('webhook-toast', err.message, false);
+        btn.disabled = false;
+      }
+    });
+  });
+}
+
+document.getElementById('webhook-save-btn').addEventListener('click', async () => {
+  const btn = document.getElementById('webhook-save-btn');
+  const url = document.getElementById('webhook-url-input').value.trim();
+  if(!url){
+    showToast('webhook-toast', 'Enter an endpoint URL.', false);
+    return;
+  }
+  btn.disabled = true;
+  try{
+    const data = await api('/api/creator-webhooks/configure', { method: 'POST', body: JSON.stringify({ url }) });
+    document.getElementById('webhook-secret-reveal').style.display = 'block';
+    document.getElementById('webhook-secret-text').textContent = data.webhook.secret;
+    showToast('webhook-toast', 'Webhook saved.', true);
+    loadWebhookConfig();
+  }catch(err){
+    showToast('webhook-toast', err.message, false);
+  }finally{
+    btn.disabled = false;
+  }
+});
+
+document.getElementById('webhook-test-btn').addEventListener('click', async () => {
+  const btn = document.getElementById('webhook-test-btn');
+  btn.disabled = true;
+  try{
+    await api('/api/creator-webhooks/test', { method: 'POST' });
+    showToast('webhook-toast', 'Test event sent.', true);
+    loadWebhookDeliveries();
+  }catch(err){
+    showToast('webhook-toast', err.message, false);
+  }finally{
+    btn.disabled = false;
+  }
+});
+
+document.getElementById('webhook-rotate-btn').addEventListener('click', async () => {
+  const btn = document.getElementById('webhook-rotate-btn');
+  if(!confirm('Rotate your webhook secret? Old deliveries will stop verifying against the new secret.')) return;
+  btn.disabled = true;
+  try{
+    const data = await api('/api/creator-webhooks/rotate-secret', { method: 'POST' });
+    document.getElementById('webhook-secret-reveal').style.display = 'block';
+    document.getElementById('webhook-secret-text').textContent = data.secret;
+    showToast('webhook-toast', 'Secret rotated.', true);
+  }catch(err){
+    showToast('webhook-toast', err.message, false);
+  }finally{
+    btn.disabled = false;
+  }
+});
+
+document.getElementById('webhook-toggle-btn').addEventListener('click', async () => {
+  const btn = document.getElementById('webhook-toggle-btn');
+  const enabling = btn.textContent.trim() === 'Enable';
+  btn.disabled = true;
+  try{
+    await api('/api/creator-webhooks/' + (enabling ? 'enable' : 'disable'), { method: 'POST' });
+    showToast('webhook-toast', enabling ? 'Webhook enabled.' : 'Webhook disabled.', true);
+    loadWebhookConfig();
+  }catch(err){
+    showToast('webhook-toast', err.message, false);
+  }finally{
+    btn.disabled = false;
+  }
+});
+
+document.getElementById('webhook-delete-btn').addEventListener('click', async () => {
+  if(!confirm('Remove your webhook configuration entirely?')) return;
+  const btn = document.getElementById('webhook-delete-btn');
+  btn.disabled = true;
+  try{
+    await api('/api/creator-webhooks', { method: 'DELETE' });
+    document.getElementById('webhook-url-input').value = '';
+    document.getElementById('webhook-secret-reveal').style.display = 'none';
+    showToast('webhook-toast', 'Webhook removed.', true);
+    loadWebhookConfig();
+  }catch(err){
+    showToast('webhook-toast', err.message, false);
+  }finally{
+    btn.disabled = false;
+  }
+});
+
+document.getElementById('team-invite-btn').addEventListener('click', async () => {
+  const btn = document.getElementById('team-invite-btn');
+  const email = document.getElementById('team-email-input').value.trim();
+  const role = document.getElementById('team-role-select').value;
+
+  if(!email){
+    showToast('team-toast', 'Enter an email to invite.', false);
+    return;
+  }
+
+  btn.disabled = true;
+  try{
+    const data = await api('/api/team/invite', { method: 'POST', body: JSON.stringify({ email, role }) });
+    showToast('team-toast', data.message || 'Invite sent.', true);
+    document.getElementById('team-email-input').value = '';
+    loadTeam();
+  }catch(err){
+    showToast('team-toast', err.message, false);
+  }finally{
+    btn.disabled = false;
+  }
+});
+
+// ── Tax info ──────────────────────────────────────────────────────────────
+async function loadTaxInfo(){
+  const line = document.getElementById('tax-status-line');
+  try{
+    const data = await api('/api/tax/info');
+    if(data.taxInfo){
+      line.style.display = 'flex';
+      document.getElementById('tax-status-dot').className = 'dot ok';
+      document.getElementById('tax-status-text').textContent =
+        'On file: ' + data.taxInfo.formType + ' (' + data.taxInfo.taxCountry + ') — ending ' + (data.taxInfo.taxIdLast4 || '????');
+      document.getElementById('tax-legal-name').value = data.taxInfo.legalName || '';
+      document.getElementById('tax-country').value = data.taxInfo.taxCountry || '';
+      document.getElementById('tax-form-type').value = data.taxInfo.formType || 'W9';
+    }else{
+      line.style.display = 'flex';
+      document.getElementById('tax-status-dot').className = 'dot warn';
+      document.getElementById('tax-status-text').textContent = 'No tax info on file yet.';
+    }
+  }catch(err){
+    line.style.display = 'none';
+  }
+}
+
+document.getElementById('tax-submit-btn').addEventListener('click', async () => {
+  const btn = document.getElementById('tax-submit-btn');
+  const legalName = document.getElementById('tax-legal-name').value.trim();
+  const taxCountry = document.getElementById('tax-country').value.trim();
+  const formType = document.getElementById('tax-form-type').value;
+  const taxId = document.getElementById('tax-id-input').value.trim();
+
+  if(!legalName || !taxCountry || !taxId){
+    showToast('tax-toast', 'Fill in legal name, tax country, and tax ID.', false);
+    return;
+  }
+
+  btn.disabled = true;
+  try{
+    await api('/api/tax/info', { method: 'POST', body: JSON.stringify({ legalName, taxCountry, formType, taxId }) });
+    document.getElementById('tax-id-input').value = '';
+    showToast('tax-toast', 'Tax info submitted.', true);
+    loadTaxInfo();
+  }catch(err){
+    showToast('tax-toast', err.message, false);
+  }finally{
+    btn.disabled = false;
+  }
+});
+
+document.getElementById('tax-statement-btn').addEventListener('click', async () => {
+  const btn = document.getElementById('tax-statement-btn');
+  const year = document.getElementById('tax-year-input').value || new Date().getFullYear();
+  const resultBox = document.getElementById('tax-statement-result');
+
+  btn.disabled = true;
+  try{
+    const data = await api('/api/tax/statement/' + encodeURIComponent(year));
+    const s = data.statement;
+    resultBox.style.display = 'block';
+    resultBox.textContent = s.year + ': ' + Number(s.totalEarnings).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}) +
+      ' ' + (s.currency || '') + ' across ' + s.tipCount + ' tip(s). Tax info on file: ' + (s.taxInfoOnFile ? 'yes' : 'no') + '.';
+  }catch(err){
+    resultBox.style.display = 'block';
+    resultBox.textContent = err.message;
+  }finally{
+    btn.disabled = false;
+  }
+});
+
+// ── API keys ──────────────────────────────────────────────────────────────
+async function loadApiKeys(){
+  const list = document.getElementById('key-list');
+  try{
+    const data = await api('/api/api-keys');
+    if(!data.apiKeys || data.apiKeys.length === 0){
+      list.innerHTML = '<li class="empty-state">No API keys yet.</li>';
+      return;
+    }
+    list.innerHTML = data.apiKeys.map(k => renderApiKeyRow(k)).join('');
+    attachApiKeyRowHandlers();
+  }catch(err){
+    list.innerHTML = '<li class="empty-state">Could not load API keys.</li>';
+  }
+}
+
+function renderApiKeyRow(k){
+  const status = k.revokedAt ? 'revoked' : 'active';
+  const pillClass = k.revokedAt ? 'revoked' : 'active';
+  const lastUsed = k.lastUsedAt ? new Date(k.lastUsedAt).toLocaleDateString(undefined,{month:'short',day:'numeric'}) : 'never used';
+  const revokeBtn = k.revokedAt ? '' : '<button class="link-btn key-revoke-btn" data-id="' + k.id + '" type="button">Revoke</button>';
+
+  return '<li class="row-flex"><span>' + escapeHtml(k.label || k.keyPrefix) +
+    '<br><span class="entry-time">' + escapeHtml(k.keyPrefix) + '… · ' + lastUsed + '</span></span>' +
+    '<span class="row-actions"><span class="pill ' + pillClass + '">' + status + '</span>' + revokeBtn + '</span></li>';
+}
+
+function attachApiKeyRowHandlers(){
+  document.querySelectorAll('.key-revoke-btn').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      if(!confirm('Revoke this API key? Anything using it will stop working immediately.')) return;
+      btn.disabled = true;
+      try{
+        await api('/api/api-keys/' + encodeURIComponent(btn.dataset.id), { method: 'DELETE' });
+        showToast('key-toast', 'Key revoked.', true);
+        loadApiKeys();
+      }catch(err){
+        showToast('key-toast', err.message, false);
+        btn.disabled = false;
+      }
+    });
+  });
+}
+
+document.getElementById('key-create-btn').addEventListener('click', async () => {
+  const btn = document.getElementById('key-create-btn');
+  const label = document.getElementById('key-label-input').value.trim();
+
+  btn.disabled = true;
+  try{
+    const data = await api('/api/api-keys', { method: 'POST', body: JSON.stringify(label ? { label } : {}) });
+    document.getElementById('key-reveal-block').style.display = 'block';
+    document.getElementById('key-reveal-text').textContent = data.apiKey;
+    document.getElementById('key-label-input').value = '';
+    showToast('key-toast', 'Key created — copy it now.', true);
+    loadApiKeys();
+  }catch(err){
+    showToast('key-toast', err.message, false);
+  }finally{
+    btn.disabled = false;
+  }
+});
+
+
+// The main dashboard only ever shows ONE "Crypto" summary line — no matter
+// how many different coins a creator's been tipped in. Tapping it expands
+// the per-coin breakdown, address/withdraw controls, and (if balance is
+// scattered across more than one coin) a "convert everything into one coin"
+// box. Fully separate from the fiat balance above — a creator can have both
+// fiat and crypto earnings at once.
+let cryptoBalancesByCoin = {};
+
+document.getElementById('crypto-summary-row').addEventListener('click', () => {
+  const details = document.getElementById('crypto-details');
+  const isOpen = details.style.display !== 'none';
+  details.style.display = isOpen ? 'none' : 'block';
+  document.getElementById('crypto-summary-toggle').textContent = isOpen ? 'Manage →' : 'Hide ↑';
+});
+
+function loadCrypto(c) {
+  cryptoBalancesByCoin = c.cryptoBalances || {};
+  const coins = Object.keys(cryptoBalancesByCoin);
+
+  // ── Summary line — this is the only thing visible until the creator taps it ──
+  const summarySub = document.getElementById('crypto-summary-sub');
+  summarySub.textContent = coins.length === 0
+    ? 'No crypto tips yet.'
+    : coins.length === 1
+      ? Number(cryptoBalancesByCoin[coins[0]].balance).toLocaleString(undefined,{maximumFractionDigits:8}) + ' ' + coins[0].toUpperCase()
+      : coins.length + ' coins — tap to view and withdraw';
+
+  // ── Balances list (inside the expanded details) ──
+  const listEl = document.getElementById('crypto-balances-list');
+  if (coins.length === 0) {
+    listEl.innerHTML = '<div class="empty-state">No crypto tips yet.</div>';
+  } else {
+    listEl.innerHTML = '<ul class="entry-list">' + coins.map(coin => {
+      const b = cryptoBalancesByCoin[coin];
+      const note = b.hasAddress
+        ? (b.address ? 'Withdraws to ' + b.address.slice(0, 6) + '…' + b.address.slice(-4) : '')
+        : (b.noAddressNote || 'Add a wallet address to withdraw.');
+      return '<li class="entry"><span>' + coin.toUpperCase() +
+             '<br><span class="entry-time">' + note + '</span></span>' +
+             '<span class="entry-amt in">' + Number(b.balance).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:8}) +
+             ' ' + coin.toUpperCase() + '</span></li>';
+    }).join('') + '</ul>';
+  }
+
+  // ── Convert box — only worth showing when there's more than one coin ──
+  const convertBox = document.getElementById('crypto-convert-box');
+  convertBox.style.display = coins.length > 1 ? 'block' : 'none';
+  if (coins.length > 1) {
+    const convertSelect = document.getElementById('crypto-convert-to');
+    const previousTo = convertSelect.value;
+    convertSelect.innerHTML = '<option value="">Choose a coin to consolidate into</option>' +
+      coins.map(coin => `<option value="${coin}">${coin.toUpperCase()}</option>`).join('');
+    if (coins.includes(previousTo)) convertSelect.value = previousTo;
+  }
+
+  // ── Coin picker (withdraw) — union of coins with a balance and coins with a saved address ──
+  const coinSelect = document.getElementById('crypto-coin-select');
+  const allCoins = Array.from(new Set([...coins, ...(c.configuredCryptoCoins || [])])).sort();
+  const previousChoice = coinSelect.value;
+  coinSelect.innerHTML = '<option value="">Select a coin</option>' +
+    allCoins.map(coin => `<option value="${coin}">${coin.toUpperCase()}</option>`).join('');
+  if (allCoins.includes(previousChoice)) coinSelect.value = previousChoice;
+
+  // Pre-fill the address field with whatever's on file for the currently
+  // selected coin, if any.
+  coinSelect.onchange = () => {
+    const coin = coinSelect.value;
+    const existing = (cryptoBalancesByCoin[coin] || {}).address || '';
+    document.getElementById('crypto-address-input').value = existing;
+  };
+  coinSelect.onchange();
+
+  // ── Tip history ──
+  const historyEl = document.getElementById('crypto-history-list');
+  const tips = c.cryptoTipHistory || [];
+  if (tips.length === 0) {
+    historyEl.innerHTML = '<li class="empty-state">No crypto tips yet.</li>';
+  } else {
+    historyEl.innerHTML = tips.slice(0, 8).map(t => {
+      const date = new Date(t.timestamp).toLocaleDateString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+      return '<li class="entry"><span>' + (t.coin || '').toUpperCase() +
+             '<br><span class="entry-time">' + date + '</span></span>' +
+             '<span class="entry-amt in">+' + Number(t.creatorEarned).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:8}) +
+             ' ' + (t.coin || '').toUpperCase() + '</span></li>';
+    }).join('');
+  }
+}
+
+let lastConvertQuotes = [];
+
+document.getElementById('crypto-convert-quote-btn').addEventListener('click', async () => {
+  const toCoin = document.getElementById('crypto-convert-to').value;
+  const resultEl = document.getElementById('crypto-convert-quote-result');
+  const pinRow = document.getElementById('crypto-convert-pin-row');
+  const confirmBtn = document.getElementById('crypto-convert-confirm-btn');
+
+  if (!toCoin) { showToast('crypto-convert-toast', 'Choose a coin to consolidate into.', false); return; }
+
+  try {
+    const data = await api('/api/payouts/crypto-convert-quote?toCoin=' + encodeURIComponent(toCoin), { method: 'GET' });
+    lastConvertQuotes = data.quotes || [];
+
+    if (lastConvertQuotes.length === 0) {
+      resultEl.style.display = 'block';
+      resultEl.innerHTML = '<div class="figure-note">' + (data.message || 'Nothing to convert right now.') + '</div>';
+      pinRow.style.display = 'none';
+      confirmBtn.style.display = 'none';
+      return;
+    }
+
+    resultEl.style.display = 'block';
+    resultEl.innerHTML = lastConvertQuotes.map(q =>
+      '<div class="stamp-line"><span class="dot ok"></span>' +
+      q.fromAmount + ' ' + q.fromCoin.toUpperCase() + ' → ' +
+      q.netAmount + ' ' + q.toCoin.toUpperCase() +
+      ' <span class="entry-time">(fee ' + q.fee + ' ' + q.toCoin.toUpperCase() + ', you pay)</span></div>'
+    ).join('') + (
+      (data.errors || []).length
+        ? '<div class="figure-note">Couldn\'t quote: ' + data.errors.map(e => e.fromCoin.toUpperCase()).join(', ') + '</div>'
+        : ''
+    );
+
+    pinRow.style.display = 'block';
+    confirmBtn.style.display = 'block';
+  } catch (err) {
+    showToast('crypto-convert-toast', err.message, false);
+  }
+});
+
+document.getElementById('crypto-convert-confirm-btn').addEventListener('click', async () => {
+  const toCoin = document.getElementById('crypto-convert-to').value;
+  const pin = document.getElementById('crypto-convert-pin').value;
+
+  if (!pin) { showToast('crypto-convert-toast', 'Enter your payout PIN to confirm.', false); return; }
+  if (lastConvertQuotes.length === 0) { showToast('crypto-convert-toast', 'Get a quote first.', false); return; }
+
+  // Convert each source coin one at a time — each call is its own atomic,
+  // PIN-checked transaction, so a failure partway through never leaves
+  // money in limbo (it just stops, and whatever already converted stays converted).
+  let successCount = 0;
+  for (const q of lastConvertQuotes) {
+    try {
+      await api('/api/payouts/crypto-convert', {
+        method: 'POST',
+        body: JSON.stringify({ fromCoin: q.fromCoin, toCoin, pin }),
+      });
+      successCount++;
+    } catch (err) {
+      showToast('crypto-convert-toast', `${q.fromCoin.toUpperCase()} → ${toCoin.toUpperCase()} failed: ${err.message}`, false);
+      break;
+    }
+  }
+
+  if (successCount > 0) {
+    showToast('crypto-convert-toast', `Converted ${successCount} coin(s) into ${toCoin.toUpperCase()}.`, true);
+    document.getElementById('crypto-convert-quote-result').style.display = 'none';
+    document.getElementById('crypto-convert-pin-row').style.display = 'none';
+    document.getElementById('crypto-convert-confirm-btn').style.display = 'none';
+    document.getElementById('crypto-convert-pin').value = '';
+    lastConvertQuotes = [];
+    loadDashboard();
+  }
+});
+
+document.getElementById('crypto-address-save-btn').addEventListener('click', async () => {
+  const coin = document.getElementById('crypto-coin-select').value;
+  const address = document.getElementById('crypto-address-input').value.trim();
+  if (!coin) { showToast('crypto-address-toast', 'Choose a coin first.', false); return; }
+  if (!address) { showToast('crypto-address-toast', 'Enter a wallet address.', false); return; }
+
+  try {
+    const data = await api('/api/payouts/crypto-address', {
+      method: 'POST',
+      body: JSON.stringify({ coin, address }),
+    });
+    showToast('crypto-address-toast', data.message || 'Address saved.', true);
+    loadDashboard();
+  } catch (err) {
+    showToast('crypto-address-toast', err.message, false);
+  }
+});
+
+let lastCryptoQuote = null;
+
+document.getElementById('crypto-wd-quote-btn').addEventListener('click', async () => {
+  const coin = document.getElementById('crypto-coin-select').value;
+  const amount = document.getElementById('crypto-wd-amount').value;
+
+  if (!coin) { showToast('crypto-wd-toast', 'Choose a coin first.', false); return; }
+
+  try {
+    const body = { coin };
+    if (amount) body.amount = amount;
+    const data = await api('/api/payouts/crypto-quote', { method: 'POST', body: JSON.stringify(body) });
+
+    lastCryptoQuote = data;
+    document.getElementById('crypto-wd-quote-text').textContent =
+      'You receive ' + Number(data.creatorReceives).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:8}) +
+      ' ' + coin.toUpperCase() + ' (fee: ' + data.providerFee + ' ' + coin.toUpperCase() + ')' +
+      (data.canWithdraw ? '' : ' — ' + data.noAddressNote);
+    document.getElementById('crypto-wd-quote-result').style.display = 'block';
+    document.getElementById('crypto-wd-confirm-btn').disabled = !data.canWithdraw;
+
+  } catch (err) {
+    showToast('crypto-wd-toast', err.message, false);
+  }
+});
+
+document.getElementById('crypto-wd-confirm-btn').addEventListener('click', async () => {
+  const coin = document.getElementById('crypto-coin-select').value;
+  const amount = document.getElementById('crypto-wd-amount').value;
+  const pin = document.getElementById('crypto-wd-pin').value;
+
+  if (!pin) { showToast('crypto-wd-toast', 'Enter your payout PIN to confirm.', false); return; }
+
+  try {
+    const body = { coin, pin };
+    if (amount) body.amount = amount;
+    // One stable key per click — same reasoning as the fiat withdraw button.
+    const idempotencyKey = (crypto.randomUUID && crypto.randomUUID()) ||
+      `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const data = await api('/api/payouts/crypto-withdraw', {
+      method: 'POST',
+      headers: { 'Idempotency-Key': idempotencyKey },
+      body: JSON.stringify(body),
+    });
+    showToast('crypto-wd-toast', data.message || 'Withdrawal submitted.', true);
+    document.getElementById('crypto-wd-quote-result').style.display = 'none';
+    document.getElementById('crypto-wd-amount').value = '';
+    document.getElementById('crypto-wd-pin').value = '';
+    loadDashboard();
+  } catch (err) {
+    showToast('crypto-wd-toast', err.message, false);
+  }
+});
+
+document.getElementById('wd-quote-btn').addEventListener('click', async () => {
+  const amount = document.getElementById('wd-amount').value;
+  const username = document.getElementById('display-username').textContent;
+
+  try{
+    const body = { username };
+    if(amount) body.amount = amount;
+    const res = await fetch(API + '/api/payouts/quote', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(body)
+    });
+    const data = await res.json();
+    if(!res.ok) throw new Error(data.message);
+
+    lastQuote = data;
+    document.getElementById('wd-quote-text').textContent =
+      'You receive ' + Number(data.creatorReceives).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}) +
+      ' ' + data.currency + ' (fee: ' + data.providerFee + ' ' + data.currency + ')';
+    document.getElementById('wd-quote-result').style.display = 'block';
+
+  }catch(err){
+    showToast('wd-toast', err.message, false);
+  }
+});
+
+document.getElementById('wd-confirm-btn').addEventListener('click', async () => {
+  const amount = document.getElementById('wd-amount').value;
+  const pin = document.getElementById('wd-pin').value;
+  const username = document.getElementById('display-username').textContent;
+
+  if(!pin){
+    showToast('wd-toast', 'Enter your payout PIN to confirm.', false);
+    return;
+  }
+
+  try{
+    const body = { username, pin };
+    if(amount) body.amount = amount;
+    // One stable key per click. The backend requires this header on
+    // /withdraw — sending the same key on a retry of this same click
+    // returns the existing withdrawal instead of sending money twice.
+    const idempotencyKey = (crypto.randomUUID && crypto.randomUUID()) ||
+      `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const data = await api('/api/payouts/withdraw', {
+      method: 'POST',
+      headers: { 'Idempotency-Key': idempotencyKey },
+      body: JSON.stringify(body),
+    });
+    showToast('wd-toast', data.message || 'Withdrawal submitted.', true);
+    document.getElementById('wd-quote-result').style.display = 'none';
+    document.getElementById('wd-amount').value = '';
+    // Refresh history while the PIN is still in the field (it just succeeded,
+    // so it's valid) — then clear it and reload the rest of the dashboard.
+    await loadHistory(username);
+    document.getElementById('wd-pin').value = '';
+    loadDashboard();
+  }catch(err){
+    showToast('wd-toast', err.message, false);
+  }
+});
+
+async function loadKycStatus(){
+  try{
+    const data = await api('/api/payouts/kyc/status');
+    renderKycStatus(data);
+  }catch(err){
+    // Best-effort — a failed status fetch shouldn't block the rest of the
+    // dashboard from rendering, same convention as the other load*() calls.
+    console.error('[kyc] status load failed:', err.message);
+  }
+}
+
+function renderKycStatus(data){
+  const statusBlock = document.getElementById('kyc-status-block');
+  const form  = document.getElementById('kyc-form');
+  const dot   = document.getElementById('kyc-status-dot');
+  const text  = document.getElementById('kyc-status-text');
+  const sub   = document.getElementById('kyc-sub');
+  const widgetBlock = document.getElementById('kyc-widget-block');
+  const orDivider    = document.getElementById('kyc-or-divider');
+
+  if(data.kycStatus === 'verified'){
+    statusBlock.style.display = 'block';
+    form.style.display = 'none';
+    widgetBlock.style.display = 'none';
+    orDivider.style.display = 'none';
+    dot.className = 'dot ok';
+    text.textContent = data.verifiedAutomatically
+      ? 'Verified automatically — payouts are unlocked.'
+      : 'Verified — payouts are unlocked.';
+  } else if(data.kycStatus === 'pending'){
+    statusBlock.style.display = 'block';
+    form.style.display = 'none';
+    widgetBlock.style.display = 'none';
+    orDivider.style.display = 'none';
+    dot.className = 'dot warn';
+    text.textContent = 'Submitted — under review. This usually takes under one business day.';
+  } else if(data.kycStatus === 'rejected'){
+    statusBlock.style.display = 'block';
+    form.style.display = 'block';
+    widgetBlock.style.display = 'block';
+    orDivider.style.display = 'block';
+    dot.className = 'dot warn';
+    text.textContent = 'Rejected' + (data.rejectionNote ? ': ' + data.rejectionNote : '.');
+    sub.textContent = 'Please double-check your details below and resubmit.';
+  } else {
+    // 'unverified' — nothing submitted yet.
+    statusBlock.style.display = 'none';
+    form.style.display = 'block';
+    widgetBlock.style.display = 'block';
+    orDivider.style.display = 'block';
+    sub.textContent = 'Required once before your first payout.';
+  }
+}
+
+// Reads a File into a base64 string with any "data:image/...;base64," prefix
+// stripped — Dojah's document-analysis endpoint requires the bare base64
+// payload (see services/providers/dojah.js analyzeDocument()).
+function fileToStrippedBase64(file){
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload  = () => resolve(String(reader.result).split(',').pop());
+    reader.onerror = () => reject(new Error('Could not read that file.'));
+    reader.readAsDataURL(file);
+  });
+}
+
+document.getElementById('kyc-widget-start-btn').addEventListener('click', async () => {
+  const btn = document.getElementById('kyc-widget-start-btn');
+  btn.disabled = true;
+  try{
+    const cfg = await api('/api/payouts/kyc/widget/config');
+    if(cfg.kycStatus === 'verified'){
+      showToast('kyc-toast', cfg.message, true);
+      loadKycStatus();
+      return;
+    }
+    if(typeof Connect !== 'function'){
+      showToast('kyc-toast', 'Could not load the verification widget — please try the form below instead.', false);
+      return;
+    }
+
+    const embed = document.getElementById('kyc-widget-embed');
+    embed.style.display = 'block';
+    embed.innerHTML = '';
+
+    // Dojah's own docs are explicit: onSuccess/onError/onClose only tell us
+    // the creator finished the *steps* — never the real result. The actual
+    // decision comes from the signed webhook (routes/webhooks.js POST
+    // /dojah) or the live re-fetch GET /kyc/widget/status below performs —
+    // so every callback here just triggers the same status check.
+    Connect({
+      app_id: cfg.appId,
+      p_key: cfg.publicKey,
+      type: 'custom',
+      reference_id: cfg.referenceId,
+      user_data: cfg.userData,
+      config: { widget_id: cfg.widgetId, webhook: true },
+      selector: '#kyc-widget-embed',
+      onSuccess: () => pollKycWidgetStatus(),
+      onError:   () => pollKycWidgetStatus(),
+      onClose:   () => pollKycWidgetStatus(),
+    });
+  }catch(err){
+    showToast('kyc-toast', err.message, false);
+  }finally{
+    btn.disabled = false;
+  }
+});
+
+// Polls GET /kyc/widget/status a few times after the widget closes — covers
+// the gap between the creator finishing the flow and Dojah's webhook (or
+// this route's own live re-fetch) actually resolving it. Stops as soon as
+// kycStatus leaves 'pending', or after a few tries (the admin queue is the
+// fallback from there — see applyWidgetKycResult in routes/payouts.js).
+async function pollKycWidgetStatus(attempt){
+  attempt = attempt || 0;
+  try{
+    const data = await api('/api/payouts/kyc/widget/status');
+    if(data.kycStatus !== 'pending' || attempt >= 5){
+      loadKycStatus();
+      if(data.kycStatus === 'verified'){
+        showToast('kyc-toast', 'Verified — payouts are unlocked.', true);
+      } else if(data.kycStatus === 'pending'){
+        showToast('kyc-toast', 'Submitted — under review, this can take a moment longer.', true);
+      }
+      return;
+    }
+    setTimeout(() => pollKycWidgetStatus(attempt + 1), 3000);
+  }catch(err){
+    console.error('[kyc-widget] status poll failed:', err.message);
+    loadKycStatus();
+  }
+}
+
+document.getElementById('kyc-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById('kyc-submit-btn');
+
+  const photoFile  = document.getElementById('kyc-photo').files[0];
+  const selfieFile = document.getElementById('kyc-selfie').files[0];
+  // Kept comfortably under the server's 16mb JSON limit for this route
+  // (server.js '/api/payouts/kyc') once both are base64-encoded (~33%
+  // larger each) — 5MB/file raw stays well under that combined.
+  if(photoFile && photoFile.size > 5 * 1024 * 1024){
+    showToast('kyc-toast', 'That ID photo is too large — please use one under 5MB.', false);
+    return;
+  }
+  if(selfieFile && selfieFile.size > 5 * 1024 * 1024){
+    showToast('kyc-toast', 'That selfie is too large — please use one under 5MB.', false);
+    return;
+  }
+
+  btn.disabled = true;
+  try{
+    const body = {
+      fullName: document.getElementById('kyc-fullname').value,
+      idType:   document.getElementById('kyc-idtype').value,
+      idNumber: document.getElementById('kyc-idnumber').value,
+      country:  document.getElementById('kyc-country').value.trim().toUpperCase() || undefined,
+    };
+    if(photoFile){
+      body.idImageBase64 = await fileToStrippedBase64(photoFile);
+    }
+    if(selfieFile){
+      body.selfieImageBase64 = await fileToStrippedBase64(selfieFile);
+    }
+
+    const data = await api('/api/payouts/kyc/submit', { method:'POST', body: JSON.stringify(body) });
+    showToast('kyc-toast', data.message, true);
+    loadKycStatus();
+  }catch(err){
+    showToast('kyc-toast', err.message, false);
+  }finally{
+    btn.disabled = false;
+  }
+});
+
+document.getElementById('payout-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  await submitPayoutConfig();
+});
+
+document.getElementById('payout-otp-resend-btn').addEventListener('click', async () => {
+  // Re-submits the same destination fields — the server invalidates the
+  // previous unconsumed code and emails a fresh one (see db.createPayoutOtp).
+  await submitPayoutConfig();
+});
+
+async function submitPayoutConfig(){
+  const saveBtn = document.getElementById('payout-save-btn');
+  saveBtn.disabled = true;
+  try{
+    const body = {
+      method: document.getElementById('payout-method').value,
+      destination: document.getElementById('payout-destination').value,
+      bankCode: document.getElementById('payout-bankcode').value
+    };
+    const data = await api('/api/payouts/configure', { method:'POST', body: JSON.stringify(body) });
+
+    if(data.requiresOtp){
+      // Changing an existing destination — nothing is saved yet. Show the
+      // code-entry step instead of a "saved" toast.
+      document.getElementById('payout-otp-block').style.display = 'block';
+      document.getElementById('payout-otp-input').value = '';
+      document.getElementById('payout-otp-input').focus();
+      showToast('config-toast', data.message, true);
+    } else {
+      // First-time setup — saved immediately, no code needed.
+      document.getElementById('payout-otp-block').style.display = 'none';
+      showToast('config-toast', data.message, true);
+      loadDashboard();
+    }
+  }catch(err){
+    showToast('config-toast', err.message, false);
+  }finally{
+    saveBtn.disabled = false;
+  }
+}
+
+document.getElementById('payout-otp-confirm-btn').addEventListener('click', async () => {
+  const btn = document.getElementById('payout-otp-confirm-btn');
+  const code = document.getElementById('payout-otp-input').value.trim();
+  if(!/^\d{6}$/.test(code)){
+    showToast('payout-otp-toast', 'Enter the 6-digit code from your email.', false);
+    return;
+  }
+  btn.disabled = true;
+  try{
+    const data = await api('/api/payouts/configure/verify', { method:'POST', body: JSON.stringify({ code }) });
+    document.getElementById('payout-otp-block').style.display = 'none';
+    document.getElementById('payout-otp-input').value = '';
+    showToast('config-toast', data.message, true);
+    loadDashboard();
+  }catch(err){
+    showToast('payout-otp-toast', err.message, false);
+  }finally{
+    btn.disabled = false;
+  }
+});
+
+document.getElementById('rotate-widget-btn').addEventListener('click', async () => {
+  try{
+    const data = await api('/api/payouts/widget-token/rotate', { method:'POST' });
+    document.getElementById('widget-url').textContent =
+      window.location.origin + '/widget.html?token=' + data.widgetToken;
+  }catch(err){
+    alert(err.message);
+  }
+});
+
+document.getElementById('logout-link').addEventListener('click', () => {
+  localStorage.removeItem('baya_auth_token');
+  window.location.href = '/login.html';
+});
+
+// ── Messages ───────────────────────────────────────────────────────────
+// Conversation list + a single-thread modal, kept live via SSE
+// (services/messageBus.js on the backend) instead of polling. See
+// services/sseTickets.js for why this doesn't just put the auth token in
+// the EventSource URL — short version: a leaked ticket is worth 30
+// seconds and one connection attempt, a leaked JWT is worth everything.
+
+function escapeHtml(str){
+  return String(str == null ? '' : str).replace(/[&<>"']/g, c => (
+    { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]
+  ));
+}
+
+let conversations = [];
+let currentConversationId = null;
+let currentConversation = null;
+let messagesEventSource = null;
+let messagesReconnectTimer = null;
+
+function formatConvoTime(iso){
+  if(!iso) return '';
+  return new Date(iso).toLocaleDateString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+}
+
+function renderMessagesBadge(count){
+  const el = document.getElementById('messages-badge');
+  el.textContent = count > 0 ? String(count) : '';
+  el.dataset.zero = count > 0 ? 'false' : 'true';
+}
+
+async function refreshMessagesBadge(){
+  try{
+    const data = await api('/api/messages/unread-count');
+    renderMessagesBadge(data.count || 0);
+  }catch(err){ /* badge is a convenience, not worth surfacing an error for */ }
+}
+
+async function loadConversations(){
+  const list = document.getElementById('convo-list');
+  try{
+    const data = await api('/api/messages/conversations');
+    conversations = data.conversations || [];
+    if(conversations.length === 0){
+      list.innerHTML = '<li class="empty-state">No messages yet — fans can message you once they\'ve tipped.</li>';
+      return;
+    }
+    list.innerHTML = conversations.map(c => {
+      const unread = (c.creatorUnreadCount || 0) > 0;
+      return '<li class="convo-row' + (unread ? ' unread' : '') + '" data-id="' + c.id + '">' +
+        '<span><span class="convo-name">' + escapeHtml(c.fanDisplayName || 'A supporter') + '</span>' +
+        '<div class="convo-meta">' + formatConvoTime(c.lastMessageAt) + '</div></span>' +
+        (unread ? '<span class="msg-badge" data-zero="false">' + c.creatorUnreadCount + '</span>' : '') +
+        '</li>';
+    }).join('');
+    list.querySelectorAll('.convo-row').forEach(row => {
+      row.addEventListener('click', () => openThread(row.dataset.id));
+    });
+  }catch(err){
+    list.innerHTML = '<li class="empty-state">Couldn\'t load messages.</li>';
+  }
+}
+
+function renderBubble(m){
+  const time = new Date(m.createdAt || m.created_at || Date.now())
+    .toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'});
+  // 'system' messages (order placed/shipped/delivered/cancelled — see
+  // services/messaging.js#postOrderUpdate) aren't authored by either
+  // party, so they render as a centered note instead of a left/right
+  // bubble — same visual language chat apps use for "X joined" style
+  // events, so it's obviously not something the creator or fan typed.
+  if(m.senderType === 'system'){
+    return '<div class="bubble-system">' + escapeHtml(m.body || '') +
+      '<div class="bubble-time">' + time + '</div></div>';
+  }
+  const mine = m.senderType === 'creator';
+  let inner = '';
+  if(m.body) inner += '<div>' + escapeHtml(m.body) + '</div>';
+  if(m.attachmentMime){
+    const src = API + '/api/messages/conversations/' + currentConversationId +
+      '/messages/' + m.id + '/attachment';
+    inner += '<img src="' + src + '" alt="attachment" loading="lazy">';
+  }
+  inner += '<div class="bubble-time">' + time + '</div>';
+  return '<div class="bubble ' + (mine ? 'mine' : 'theirs') + '">' + inner + '</div>';
+}
+
+function updateThreadBlockedState(){
+  const note = document.getElementById('thread-blocked-note');
+  const inputRow = document.getElementById('thread-input-row');
+  const blockBtn = document.getElementById('thread-block-btn');
+  if(!currentConversation) return;
+  blockBtn.textContent = currentConversation.blockedByCreator ? 'Unblock' : 'Block';
+  if(currentConversation.blockedByCreator){
+    note.style.display = 'block';
+    note.textContent = 'You\'ve blocked this fan — unblock to reply.';
+    inputRow.style.display = 'none';
+  }else if(currentConversation.blockedByFan){
+    note.style.display = 'block';
+    note.textContent = 'This fan has blocked messages from you right now.';
+    inputRow.style.display = 'none';
+  }else{
+    note.style.display = 'none';
+    inputRow.style.display = 'flex';
+  }
+}
+
+async function openThread(conversationId){
+  currentConversationId = conversationId;
+  document.getElementById('messages-modal-bg').classList.add('show');
+  document.getElementById('thread-messages').innerHTML = '<div class="empty-state">Loading…</div>';
+  document.getElementById('thread-title').textContent = '—';
+  try{
+    const data = await api('/api/messages/conversations/' + conversationId);
+    currentConversation = data.conversation;
+    document.getElementById('thread-title').textContent =
+      '@' + (currentConversation.fanDisplayName || 'supporter');
+    const list = document.getElementById('thread-messages');
+    list.innerHTML = (data.messages || []).map(renderBubble).join('') ||
+      '<div class="empty-state">No messages yet.</div>';
+    list.scrollTop = list.scrollHeight;
+    updateThreadBlockedState();
+    await api('/api/messages/conversations/' + conversationId + '/read', { method:'POST' });
+    refreshMessagesBadge();
+    loadConversations();
+  }catch(err){
+    document.getElementById('thread-messages').innerHTML =
+      '<div class="empty-state">Couldn\'t load this conversation.</div>';
+  }
+}
+
+function closeThread(){
+  document.getElementById('messages-modal-bg').classList.remove('show');
+  currentConversationId = null;
+  currentConversation = null;
+}
+
+document.getElementById('messages-open-link').addEventListener('click', () => {
+  document.getElementById('messages-modal-bg').classList.add('show');
+  loadConversations();
+});
+document.getElementById('thread-close-btn').addEventListener('click', closeThread);
+document.getElementById('messages-modal-bg').addEventListener('click', (e) => {
+  if(e.target.id === 'messages-modal-bg') closeThread();
+});
+
+document.getElementById('thread-block-btn').addEventListener('click', async () => {
+  if(!currentConversationId) return;
+  const action = currentConversation.blockedByCreator ? 'unblock' : 'block';
+  try{
+    const data = await api('/api/messages/conversations/' + currentConversationId + '/' + action, { method:'POST' });
+    currentConversation = data.conversation;
+    updateThreadBlockedState();
+  }catch(err){ alert(err.message); }
+});
+
+document.getElementById('thread-report-btn').addEventListener('click', async () => {
+  if(!currentConversationId) return;
+  const reason = prompt('What\'s wrong with this conversation? This is sent to BayaCash for review.');
+  if(!reason || !reason.trim()) return;
+  try{
+    await api('/api/messages/conversations/' + currentConversationId + '/report', {
+      method:'POST',
+      body: JSON.stringify({ reason: reason.trim() }),
+    });
+    alert('Reported — our team will take a look.');
+  }catch(err){ alert(err.message); }
+});
+
+async function sendThreadMessage(){
+  if(!currentConversationId) return;
+  const input = document.getElementById('thread-text-input');
+  const fileInput = document.getElementById('thread-attach-input');
+  const body = input.value.trim();
+  const file = fileInput.files[0];
+  if(!body && !file) return;
+  const sendBtn = document.getElementById('thread-send-btn');
+  sendBtn.disabled = true;
+  try{
+    let attachmentBase64 = null;
+    if(file){
+      attachmentBase64 = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error('Could not read that image.'));
+        reader.readAsDataURL(file);
+      });
+    }
+    const data = await api('/api/messages/conversations/' + currentConversationId, {
+      method:'POST',
+      body: JSON.stringify({ body, attachmentBase64 }),
+    });
+    const list = document.getElementById('thread-messages');
+    if(list.querySelector('.empty-state')) list.innerHTML = '';
+    list.insertAdjacentHTML('beforeend', renderBubble(data.message));
+    list.scrollTop = list.scrollHeight;
+    input.value = '';
+    fileInput.value = '';
+    loadConversations();
+  }catch(err){
+    alert(err.message);
+  }finally{
+    sendBtn.disabled = false;
+  }
+}
+
+document.getElementById('thread-send-btn').addEventListener('click', sendThreadMessage);
+document.getElementById('thread-text-input').addEventListener('keydown', (e) => {
+  if(e.key === 'Enter') sendThreadMessage();
+});
+
+// Live push. Native EventSource auto-reconnects on drop using the SAME
+// URL — fine for routes/overlay.js's public SSE endpoint, but ours is
+// ticket-authenticated (single-use), so a bare auto-reconnect would just
+// keep retrying a spent ticket and fail forever. Instead: close the
+// connection ourselves on error and reopen with a freshly minted ticket.
+async function connectMessagesStream(){
+  clearTimeout(messagesReconnectTimer);
+  try{
+    const { ticket } = await api('/api/messages/events/ticket', { method:'POST' });
+    const es = new EventSource(API + '/api/messages/events?ticket=' + encodeURIComponent(ticket));
+    messagesEventSource = es;
+
+    es.onmessage = (evt) => {
+      let payload;
+      try{ payload = JSON.parse(evt.data); }catch{ return; }
+
+      if(payload.type === 'message'){
+        refreshMessagesBadge();
+        loadConversations();
+        if(payload.conversationId === currentConversationId){
+          const list = document.getElementById('thread-messages');
+          if(list.querySelector('.empty-state')) list.innerHTML = '';
+          list.insertAdjacentHTML('beforeend', renderBubble(payload.message));
+          list.scrollTop = list.scrollHeight;
+          api('/api/messages/conversations/' + currentConversationId + '/read', { method:'POST' })
+            .then(refreshMessagesBadge).catch(() => {});
+        }
+      }else if(payload.type === 'blocked' && payload.conversationId === currentConversationId){
+        currentConversation.blockedByFan = payload.blockedByFan;
+        updateThreadBlockedState();
+      }
+    };
+
+    es.onerror = () => {
+      es.close();
+      if(messagesEventSource === es) messagesEventSource = null;
+      messagesReconnectTimer = setTimeout(connectMessagesStream, 3000);
+    };
+  }catch(err){
+    // Ticket mint failed (e.g. a brief network blip) — retry shortly.
+    messagesReconnectTimer = setTimeout(connectMessagesStream, 5000);
+  }
+}
+
+function initMessages(){
+  refreshMessagesBadge();
+  loadConversations();
+  connectMessagesStream();
+}
+
+loadDashboard();
+loadKycStatus();
+initMessages();
+</script>
+<script src="https://widget.dojah.io/widget.js"></script>
+</body>
+</html>

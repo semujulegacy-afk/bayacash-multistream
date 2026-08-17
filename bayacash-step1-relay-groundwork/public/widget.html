@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>BayaCash overlay</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  html, body {
+    background: transparent !important;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    font-family: 'Arial Black', Arial, sans-serif;
+  }
+
+  /* Live tip alert — pops up top-center when a new tip is detected.
+     Same visual language as the public /tip/:username overlay
+     (routes/overlay.js), reused here so both widgets feel like one
+     product even though this one is driven by a private token and
+     snapshot-polls GET /api/payouts/widget/:token instead of SSE. */
+  .tip-alert {
+    position: fixed;
+    top: 60px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-24px) scale(0.92);
+    opacity: 0;
+    background: linear-gradient(135deg, #00FF88, #00cc6a);
+    color: #000;
+    padding: 22px 44px;
+    border-radius: 18px;
+    text-align: center;
+    box-shadow: 0 16px 56px rgba(0,255,136,0.45), 0 4px 16px rgba(0,0,0,0.5);
+    transition: opacity 0.4s ease, transform 0.4s ease;
+    pointer-events: none;
+  }
+
+  .tip-alert.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0) scale(1);
+  }
+
+  .tip-alert .alert-label {
+    font-size: 13px;
+    font-weight: 900;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    opacity: 0.72;
+    margin-bottom: 5px;
+  }
+
+  .tip-alert .alert-amount {
+    font-size: 38px;
+    font-weight: 900;
+    letter-spacing: 0.01em;
+    line-height: 1;
+  }
+
+  /* Small persistent "connected" indicator, bottom-left — quiet enough not
+     to distract on stream, useful for the creator to confirm the browser
+     source is actually pointed at a valid token while setting it up. */
+  .status-pill {
+    position: fixed;
+    bottom: 16px;
+    left: 16px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(6,6,6,0.75);
+    border: 1px solid rgba(0,255,136,0.3);
+    border-radius: 20px;
+    padding: 5px 12px;
+    font-size: 11px;
+    font-weight: 700;
+    color: #00FF88;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .status-pill.error { color: #FF3B30; border-color: rgba(255,59,48,0.35); }
+  .status-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    animation: blink 1.4s ease-in-out infinite;
+  }
+  @keyframes blink { 50% { opacity: 0.35; } }
+</style>
+</head>
+<body>
+
+<div class="tip-alert" id="tip-alert">
+  <div class="alert-label" id="tip-alert-label">⚡ New Tip!</div>
+  <div class="alert-amount" id="tip-alert-amount"></div>
+</div>
+
+<div class="status-pill" id="status-pill" style="display:none;">
+  <span class="status-dot"></span>
+  <span id="status-text">Connecting…</span>
+</div>
+
+<script>
+// This page is the PRIVATE, token-based overlay a creator pastes into
+// OBS/Streamlabs from dashboard.html's "Stream overlay" card. Unlike the
+// public /tip/:username overlay (routes/overlay.js, live via SSE), the
+// backend for this one — GET /api/payouts/widget/:token
+// (routes/payouts.js) — only returns a snapshot of the 10 most recent
+// tips, so "live" here means short-interval polling with a client-side
+// diff against transaction IDs already shown.
+
+const params = new URLSearchParams(window.location.search);
+const token = params.get('token') || '';
+const POLL_MS = 5000;
+
+const statusPill = document.getElementById('status-pill');
+const statusText = document.getElementById('status-text');
+const seenTxIds = new Set();
+let firstLoad = true;
+const alertQueue = [];
+let alertShowing = false;
+
+function setStatus(text, isError){
+  statusPill.style.display = 'flex';
+  statusPill.className = 'status-pill' + (isError ? ' error' : '');
+  statusText.textContent = text;
+}
+
+function playChime(){
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    const ctx = new Ctx();
+    const now = ctx.currentTime;
+    [[0, 880], [0.12, 1318.5]].forEach(([offset, freq]) => {
+      const osc  = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0, now + offset);
+      gain.gain.linearRampToValueAtTime(0.35, now + offset + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.5);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now + offset);
+      osc.stop(now + offset + 0.5);
+    });
+  } catch (err) {
+    // Web Audio unavailable — visual alert still shows, just silent.
+  }
+}
+
+function showNextAlert(){
+  if (alertShowing || alertQueue.length === 0) return;
+  alertShowing = true;
+  const tip = alertQueue.shift();
+
+  const box = document.getElementById('tip-alert');
+  document.getElementById('tip-alert-amount').textContent = tip.currency + ' ' + tip.tipAmount;
+  box.classList.add('show');
+  playChime();
+
+  setTimeout(() => {
+    box.classList.remove('show');
+    setTimeout(() => {
+      alertShowing = false;
+      showNextAlert();
+    }, 400);
+  }, 4200);
+}
+
+async function poll(){
+  if (!token) {
+    setStatus('No widget token in URL.', true);
+    return;
+  }
+  try {
+    const res = await fetch(window.location.origin + '/api/payouts/widget/' + encodeURIComponent(token));
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error(data.message || 'Invalid widget token.');
+
+    setStatus('@' + data.username + ' — connected');
+
+    if (firstLoad) {
+      // Don't fire alerts for tips that already existed before this
+      // browser source was opened — only ones that arrive afterward.
+      data.recentTips.forEach(t => seenTxIds.add(t.transactionId));
+      firstLoad = false;
+    } else {
+      const fresh = data.recentTips.filter(t => !seenTxIds.has(t.transactionId));
+      fresh.reverse().forEach(t => {
+        seenTxIds.add(t.transactionId);
+        alertQueue.push(t);
+      });
+      if (fresh.length) showNextAlert();
+    }
+  } catch (err) {
+    setStatus(err.message || 'Could not reach BayaCash.', true);
+  }
+}
+
+poll();
+setInterval(poll, POLL_MS);
+</script>
+
+</body>
+</html>

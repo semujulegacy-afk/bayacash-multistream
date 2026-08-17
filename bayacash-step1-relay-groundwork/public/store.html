@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#000000">
+<title>Store — BayaCash</title>
+<link rel="manifest" href="/manifest.json">
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+
+html,body{
+  min-height:100%;
+  background:#000;
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  color:#fff;
+}
+
+.wrap{
+  max-width:720px;
+  margin:0 auto;
+  padding:28px 16px 80px;
+}
+
+.head{
+  text-align:center;
+  margin-bottom:22px;
+}
+
+.head .avatar{
+  width:64px;height:64px;border-radius:50%;
+  background:#111;border:2px solid #00FF88;
+  display:flex;align-items:center;justify-content:center;
+  font-size:1.4rem;font-weight:800;color:#00FF88;
+  margin:0 auto 10px;
+}
+
+.head h1{font-size:1.3rem;font-weight:800;}
+.head h1 span{color:#00FF88;}
+.head p{font-size:0.85rem;color:rgba(255,255,255,0.45);margin-top:4px;}
+
+.tabs{
+  display:flex;gap:8px;justify-content:center;margin:18px 0 22px;
+}
+.tab{
+  padding:8px 16px;border-radius:20px;
+  background:#111;border:1px solid rgba(255,255,255,0.1);
+  color:rgba(255,255,255,0.6);
+  font-size:0.85rem;font-weight:700;
+  cursor:pointer;user-select:none;
+}
+.tab.active{background:#00FF88;color:#000;border-color:#00FF88;}
+
+.grid{
+  display:grid;
+  grid-template-columns:1fr;
+  gap:14px;
+}
+
+.card{
+  background:#0d0d0d;
+  border:1px solid rgba(255,255,255,0.08);
+  border-radius:14px;
+  overflow:hidden;
+  display:flex;
+  flex-direction:column;
+}
+
+.card .cover-row{display:flex;gap:12px;padding:14px;}
+
+.card .cover{
+  width:76px;height:76px;border-radius:10px;
+  object-fit:cover;flex:0 0 auto;
+  background:#161616;
+  display:flex;align-items:center;justify-content:center;
+  font-size:1.6rem;color:#00FF88;
+}
+
+.card .info{flex:1;min-width:0;}
+.card .type-pill{
+  display:inline-block;font-size:0.65rem;font-weight:800;
+  letter-spacing:0.05em;text-transform:uppercase;
+  color:#00FF88;background:rgba(0,255,136,0.1);
+  padding:2px 8px;border-radius:8px;margin-bottom:4px;
+}
+.card .title{font-size:0.98rem;font-weight:800;line-height:1.25;}
+.card .desc{
+  font-size:0.8rem;color:rgba(255,255,255,0.45);
+  margin-top:3px;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+  overflow:hidden;
+}
+.card .price{font-size:0.95rem;font-weight:800;color:#00FF88;margin-top:6px;}
+
+.card .preview-row{
+  padding:0 14px 12px;
+}
+.card audio{width:100%;height:32px;}
+.preview-label{font-size:0.65rem;color:rgba(255,255,255,0.35);margin-bottom:4px;}
+
+.card .buy-row{padding:0 14px 14px;}
+.buy-btn{
+  width:100%;padding:11px;border:none;border-radius:10px;
+  background:#00FF88;color:#000;font-weight:800;font-size:0.9rem;
+  cursor:pointer;
+}
+.buy-btn:active{transform:scale(0.98);}
+
+.empty{
+  text-align:center;padding:60px 20px;color:rgba(255,255,255,0.35);
+  font-size:0.9rem;
+}
+
+/* ── Buy modal ── */
+.overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,0.75);
+  display:none;align-items:flex-end;justify-content:center;
+  z-index:50;
+}
+.overlay.open{display:flex;}
+.sheet{
+  width:100%;max-width:480px;
+  background:#0d0d0d;border:1px solid rgba(255,255,255,0.1);
+  border-radius:20px 20px 0 0;
+  padding:20px 18px 26px;
+  max-height:85vh;overflow-y:auto;
+}
+.sheet h2{font-size:1.1rem;margin-bottom:4px;}
+.sheet .sub{font-size:0.82rem;color:rgba(255,255,255,0.45);margin-bottom:16px;}
+
+.field{margin-bottom:12px;}
+.field label{font-size:0.78rem;color:rgba(255,255,255,0.55);display:block;margin-bottom:5px;}
+.field input,.field select{
+  width:100%;padding:11px;border-radius:10px;
+  background:#161616;border:1px solid rgba(255,255,255,0.12);
+  color:#fff;font-size:0.9rem;
+}
+
+.methods{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;}
+.method{
+  padding:10px;border-radius:10px;
+  background:#161616;border:1px solid rgba(255,255,255,0.1);
+  font-size:0.8rem;text-align:center;cursor:pointer;
+}
+.method.active{border-color:#00FF88;background:rgba(0,255,136,0.08);color:#00FF88;}
+
+.pay-btn{
+  width:100%;padding:13px;border:none;border-radius:12px;
+  background:#00FF88;color:#000;font-weight:800;font-size:0.95rem;
+  cursor:pointer;margin-top:6px;
+}
+.pay-btn:disabled{opacity:0.5;}
+
+.status{font-size:0.82rem;margin-top:10px;text-align:center;}
+.status.error{color:#ff5c5c;}
+.status.success{color:#00FF88;}
+
+.close-x{
+  position:absolute;top:14px;right:16px;
+  color:rgba(255,255,255,0.5);font-size:1.2rem;cursor:pointer;
+}
+.sheet{position:relative;}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <div class="head">
+    <div class="avatar" id="avatarInitial">?</div>
+    <h1 id="headTitle">Loading<span>…</span></h1>
+    <p id="headSub"></p>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" data-type="">All</div>
+    <div class="tab" data-type="MUSIC">Music</div>
+    <div class="tab" data-type="VIDEO">Video</div>
+    <div class="tab" data-type="MERCH">Merch</div>
+  </div>
+
+  <div class="grid" id="grid"></div>
+</div>
+
+<div class="overlay" id="buyOverlay">
+  <div class="sheet">
+    <span class="close-x" onclick="closeBuy()">✕</span>
+    <h2 id="buyTitle">Product</h2>
+    <p class="sub" id="buySub"></p>
+
+    <div class="field">
+      <label>Payment method</label>
+      <div class="methods" id="methodGrid"></div>
+    </div>
+
+    <div class="field" id="phoneField" style="display:none">
+      <label>Mobile money number</label>
+      <input type="tel" id="payerPhone" placeholder="+256...">
+    </div>
+
+    <div class="field">
+      <label>Email (for your receipt + download link)</label>
+      <input type="email" id="payerEmail" placeholder="you@example.com">
+    </div>
+
+    <button class="pay-btn" id="payBtn" onclick="submitPurchase()">Buy now</button>
+    <div class="status" id="buyStatus"></div>
+  </div>
+</div>
+
+<script>
+const API = window.location.origin;
+const params = new URLSearchParams(window.location.search);
+const username = params.get('user') || params.get('username') || '';
+
+const PRODUCT_TYPE_META = {
+  MUSIC: { icon: '♪', label: 'Music' },
+  VIDEO: { icon: '🎬', label: 'Video' },
+  MERCH: { icon: '🛍️', label: 'Merch' },
+};
+
+const METHOD_CONFIG = {
+  MOBILE_MONEY:   { icon:'📱', name:'Mobile Money',  needsPhone:true  },
+  CARD:           { icon:'💳', name:'Card',           needsPhone:false },
+  PIX:            { icon:'⚡', name:'Pix',            needsPhone:false },
+  LOCAL_WALLET:   { icon:'📲', name:'Local Wallet',  needsPhone:false },
+  LOCAL_TRANSFER: { icon:'🏦', name:'Bank Transfer', needsPhone:false },
+};
+
+let PRODUCTS = [];
+let ACTIVE_TYPE = '';
+let selectedProduct = null;
+let selectedMethod = null;
+
+function escapeHtml(str){
+  return String(str).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+async function boot(){
+  if (!username){
+    document.getElementById('headTitle').textContent = 'No creator specified';
+    return;
+  }
+  document.getElementById('avatarInitial').textContent = username.charAt(0).toUpperCase();
+  document.getElementById('headTitle').innerHTML = `<span>@${escapeHtml(username)}</span>'s store`;
+  document.getElementById('headSub').textContent = 'Music, beats, videos & merch — instant delivery after purchase';
+
+  document.querySelectorAll('.tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+      ACTIVE_TYPE = tab.dataset.type;
+      render();
+    });
+  });
+
+  await loadProducts();
+}
+
+async function loadProducts(){
+  try{
+    const res = await fetch(`${API}/api/products/${encodeURIComponent(username)}`);
+    const data = await res.json();
+    if (!data.success){
+      document.getElementById('grid').innerHTML = `<div class="empty">${escapeHtml(data.message || 'Could not load this store.')}</div>`;
+      return;
+    }
+    PRODUCTS = data.products || [];
+    render();
+  }catch(err){
+    document.getElementById('grid').innerHTML = '<div class="empty">Could not load this store — check your connection.</div>';
+  }
+}
+
+function render(){
+  const grid = document.getElementById('grid');
+  const list = ACTIVE_TYPE ? PRODUCTS.filter(p => p.type === ACTIVE_TYPE) : PRODUCTS;
+
+  if (!list.length){
+    grid.innerHTML = '<div class="empty">No products listed yet — check back soon.</div>';
+    return;
+  }
+
+  grid.innerHTML = list.map((p, i) => {
+    const meta = PRODUCT_TYPE_META[p.type] || PRODUCT_TYPE_META.MERCH;
+    return `
+    <div class="card">
+      <div class="cover-row">
+        ${p.coverImageUrl
+          ? `<img class="cover" src="${escapeHtml(p.coverImageUrl)}" alt="">`
+          : `<div class="cover">${meta.icon}</div>`}
+        <div class="info">
+          <span class="type-pill">${meta.label}</span>
+          <div class="title">${escapeHtml(p.title)}</div>
+          ${p.description ? `<div class="desc">${escapeHtml(p.description)}</div>` : ''}
+          <div class="price">${escapeHtml(p.price)} ${escapeHtml(p.currency)}</div>
+        </div>
+      </div>
+      ${p.type === 'MUSIC' && p.previewUrl ? `
+        <div class="preview-row">
+          <div class="preview-label">Preview (${p.previewDurationSeconds || 15}s sample — no streaming, full track on purchase)</div>
+          <audio controls preload="none" src="${escapeHtml(p.previewUrl)}"></audio>
+        </div>` : ''}
+      ${p.type === 'VIDEO' && p.previewUrl ? `
+        <div class="preview-row">
+          <div class="preview-label">Preview (${p.previewDurationSeconds || 15}s clip — full video on purchase)</div>
+          <video controls preload="none" playsinline src="${escapeHtml(p.previewUrl)}" style="width:100%;border-radius:8px;"></video>
+        </div>` : ''}
+      <div class="buy-row">
+        <button class="buy-btn" onclick="openBuy('${escapeHtml(p.productId)}')">Buy — ${escapeHtml(p.price)} ${escapeHtml(p.currency)}</button>
+      </div>
+    </div>
+  `;
+  }).join('');
+}
+
+function openBuy(productId){
+  selectedProduct = PRODUCTS.find(p => p.productId === productId);
+  if (!selectedProduct) return;
+  selectedMethod = null;
+
+  document.getElementById('buyTitle').textContent = selectedProduct.title;
+  document.getElementById('buySub').textContent = `${selectedProduct.price} ${selectedProduct.currency} — instant download link after payment`;
+  document.getElementById('buyStatus').textContent = '';
+  document.getElementById('buyStatus').className = 'status';
+  document.getElementById('payerPhone').value = '';
+  document.getElementById('payerEmail').value = '';
+  document.getElementById('phoneField').style.display = 'none';
+
+  const methodGrid = document.getElementById('methodGrid');
+  methodGrid.innerHTML = Object.entries(METHOD_CONFIG).map(([key, cfg]) => `
+    <div class="method" data-method="${key}" onclick="selectMethod('${key}')">${cfg.icon} ${cfg.name}</div>
+  `).join('');
+
+  document.getElementById('buyOverlay').classList.add('open');
+}
+
+function closeBuy(){
+  document.getElementById('buyOverlay').classList.remove('open');
+}
+
+function selectMethod(key){
+  selectedMethod = key;
+  document.querySelectorAll('.method').forEach(el => {
+    el.classList.toggle('active', el.dataset.method === key);
+  });
+  document.getElementById('phoneField').style.display = METHOD_CONFIG[key].needsPhone ? 'block' : 'none';
+}
+
+async function submitPurchase(){
+  const statusEl = document.getElementById('buyStatus');
+  const payBtn = document.getElementById('payBtn');
+
+  if (!selectedProduct) return;
+  if (!selectedMethod){
+    statusEl.textContent = 'Choose a payment method.';
+    statusEl.className = 'status error';
+    return;
+  }
+  const payerEmail = document.getElementById('payerEmail').value.trim();
+  if (!payerEmail){
+    statusEl.textContent = 'Email is required so we can send your download link.';
+    statusEl.className = 'status error';
+    return;
+  }
+  const payerPhone = document.getElementById('payerPhone').value.trim();
+  if (METHOD_CONFIG[selectedMethod].needsPhone && !payerPhone){
+    statusEl.textContent = 'Mobile money number is required.';
+    statusEl.className = 'status error';
+    return;
+  }
+
+  payBtn.disabled = true;
+  statusEl.textContent = 'Processing…';
+  statusEl.className = 'status';
+
+  try{
+    // Real price is resolved server-side from productId — see
+    // services/digitalProducts.js resolvePurchaseAmount(). We never send
+    // a client-computed amount for a product purchase, same as gifts.
+    const res = await fetch(`${API}/api/checkout/process-tip`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username,
+        productId: selectedProduct.productId,
+        paymentMethod: selectedMethod,
+        payerEmail,
+        payerPhone: payerPhone || undefined,
+      }),
+    });
+    const data = await res.json();
+
+    if (!data.success){
+      statusEl.textContent = data.message || 'Payment failed — please try again.';
+      statusEl.className = 'status error';
+      payBtn.disabled = false;
+      return;
+    }
+
+    if (data.redirectUrl){
+      window.location.href = data.redirectUrl;
+      return;
+    }
+
+    statusEl.textContent = data.message || 'Purchase confirmed! Check your email for the download link.';
+    statusEl.className = 'status success';
+    payBtn.disabled = false;
+  }catch(err){
+    statusEl.textContent = 'Network error — please try again.';
+    statusEl.className = 'status error';
+    payBtn.disabled = false;
+  }
+}
+
+boot();
+</script>
+
+</body>
+</html>

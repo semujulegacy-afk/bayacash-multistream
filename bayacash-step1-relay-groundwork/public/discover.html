@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#000000">
+<title>Discover creators — BayaCash</title>
+<link rel="manifest" href="/manifest.json">
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+
+html,body{
+  min-height:100%;
+  background:#000;
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  color:#fff;
+}
+
+.wrap{
+  max-width:720px;
+  margin:0 auto;
+  padding:28px 16px 60px;
+}
+
+.head{
+  text-align:center;
+  margin-bottom:22px;
+}
+
+.head h1{
+  font-size:1.4rem;
+  font-weight:800;
+}
+
+.head h1 span{color:#7FD1B0;}
+
+.head p{
+  font-size:0.85rem;
+  color:rgba(255,255,255,0.45);
+  margin-top:6px;
+}
+
+.search-row{
+  display:flex;
+  gap:8px;
+  margin-bottom:22px;
+}
+
+.search-row input{
+  flex:1;
+  background:#111;
+  border:1px solid rgba(255,255,255,0.1);
+  border-radius:12px;
+  padding:12px 14px;
+  color:#fff;
+  font-size:0.9rem;
+  outline:none;
+}
+.search-row input:focus{border-color:#7FD1B0;}
+.search-row input::placeholder{color:rgba(255,255,255,0.3);}
+
+.search-row select{
+  background:#111;
+  border:1px solid rgba(255,255,255,0.1);
+  border-radius:12px;
+  padding:12px 10px;
+  color:#fff;
+  font-size:0.85rem;
+  outline:none;
+  max-width:110px;
+}
+
+.grid{
+  display:grid;
+  grid-template-columns:1fr;
+  gap:10px;
+}
+
+@media(min-width:520px){
+  .grid{grid-template-columns:1fr 1fr;}
+}
+
+.creator-card{
+  display:block;
+  background:#111;
+  border-radius:18px;
+  padding:16px;
+  text-decoration:none;
+  color:#fff;
+  display:flex;
+  gap:12px;
+  align-items:center;
+  transition:background 0.15s;
+}
+.creator-card:hover{background:#171717;}
+
+.avatar{
+  width:48px;height:48px;
+  border-radius:50%;
+  background:linear-gradient(135deg,#FF8C42,#FF4E4E);
+  display:flex;align-items:center;justify-content:center;
+  font-size:1.1rem;font-weight:800;color:#fff;
+  flex-shrink:0;
+  overflow:hidden;
+}
+.avatar img{width:100%;height:100%;object-fit:cover;}
+
+.info{min-width:0;}
+.info .name{
+  font-size:0.95rem;
+  font-weight:700;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.info .handle{
+  font-size:0.75rem;
+  color:rgba(255,255,255,0.4);
+}
+.info .bio{
+  font-size:0.78rem;
+  color:rgba(255,255,255,0.55);
+  margin-top:4px;
+  display:-webkit-box;
+  -webkit-line-clamp:2;
+  -webkit-box-orient:vertical;
+  overflow:hidden;
+}
+
+.country-pill{
+  margin-left:auto;
+  font-size:0.68rem;
+  font-weight:700;
+  letter-spacing:0.03em;
+  text-transform:uppercase;
+  background:rgba(255,255,255,0.08);
+  padding:4px 8px;
+  border-radius:20px;
+  flex-shrink:0;
+}
+
+.empty, .loading{
+  text-align:center;
+  color:rgba(255,255,255,0.4);
+  font-size:0.85rem;
+  padding:40px 0;
+}
+
+.load-more{
+  display:block;
+  width:100%;
+  margin-top:18px;
+  padding:12px;
+  border-radius:12px;
+  border:1px solid rgba(255,255,255,0.12);
+  background:transparent;
+  color:#fff;
+  font-size:0.85rem;
+  font-weight:600;
+  cursor:pointer;
+}
+.load-more:disabled{opacity:0.5;}
+.load-more[hidden]{display:none;}
+
+.top-links{
+  position:absolute;
+  top:28px;
+  right:16px;
+  display:flex;
+  gap:8px;
+  align-items:center;
+}
+.account-link{
+  font-size:0.78rem;
+  font-weight:600;
+  color:rgba(255,255,255,0.5);
+  text-decoration:none;
+  padding:8px 12px;
+  border-radius:20px;
+  border:1px solid rgba(255,255,255,0.12);
+}
+.icon-link{
+  position:relative;
+  width:34px;height:34px;
+  border-radius:50%;
+  border:1px solid rgba(255,255,255,0.12);
+  color:rgba(255,255,255,0.7);
+  text-decoration:none;
+  display:flex;align-items:center;justify-content:center;
+  font-size:0.95rem;
+}
+.icon-link .dot{
+  position:absolute;top:-2px;right:-2px;
+  width:9px;height:9px;border-radius:50%;
+  background:#FF6B6B;border:1.5px solid #000;
+  display:none;
+}
+.icon-link.has-unread .dot{display:block;}
+
+.creator-card{position:relative;}
+.follow-btn{
+  flex-shrink:0;
+  padding:7px 13px;
+  border-radius:20px;
+  border:1px solid rgba(127,209,176,0.4);
+  background:rgba(127,209,176,0.12);
+  color:#7FD1B0;
+  font-size:0.72rem;
+  font-weight:700;
+  cursor:pointer;
+  white-space:nowrap;
+}
+.follow-btn.following{
+  border-color:rgba(255,255,255,0.15);
+  background:transparent;
+  color:rgba(255,255,255,0.55);
+}
+.follow-btn:disabled{opacity:0.5;}
+.card-link{
+  display:flex;gap:12px;align-items:center;
+  text-decoration:none;color:#fff;min-width:0;flex:1;
+}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <div class="top-links">
+    <a href="/fan-messages.html" class="icon-link" id="messages-link" title="Messages">✉</a>
+    <a href="/fan-notifications.html" class="icon-link" id="notifications-link" title="Notifications">🔔<span class="dot"></span></a>
+    <a href="/fan-login.html" class="account-link" id="account-link">My account</a>
+  </div>
+  <div class="head">
+    <h1>Discover <span>creators</span></h1>
+    <p>Browse creators accepting tips on BayaCash.</p>
+  </div>
+
+  <div class="search-row">
+    <input type="text" id="q-input" placeholder="Search by name or bio…" maxlength="80">
+    <select id="country-input">
+      <option value="">Any country</option>
+    </select>
+  </div>
+
+  <div class="grid" id="results">
+    <div class="loading">Loading…</div>
+  </div>
+
+  <button class="load-more" id="load-more-btn" hidden>Load more</button>
+</div>
+
+<script src="/js/api-config.js"></script>
+<script>
+const API = window.BAYACASH_API_BASE;
+const fanToken = localStorage.getItem('bayacash_fan_token');
+
+if (fanToken) {
+  document.getElementById('account-link').href = '/fan-account.html';
+}
+
+// Following state — fetched once up front (if logged in) so cards can
+// render their follow/unfollow state immediately instead of a per-card
+// round trip. A guest sees every card in the "not following" state and
+// gets sent to log in (with a return path back here) if they tap follow.
+let followingSet = new Set();
+async function loadFollowing() {
+  if (!fanToken) return;
+  try {
+    const res = await fetch(API + '/api/fans/me/following', {
+      headers: { Authorization: 'Bearer ' + fanToken },
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data.success) followingSet = new Set(data.following.map(c => c.username));
+  } catch (err) { /* non-fatal — cards just render as not-following */ }
+}
+
+async function refreshUnreadIndicators() {
+  if (!fanToken) return;
+  try {
+    const [notifRes, msgRes] = await Promise.all([
+      fetch(API + '/api/notifications/fan/unread-count', { headers: { Authorization: 'Bearer ' + fanToken } }),
+      fetch(API + '/api/messages/fan/conversations?limit=50', { headers: { Authorization: 'Bearer ' + fanToken } }),
+    ]);
+    if (notifRes.ok) {
+      const d = await notifRes.json();
+      if (d.success && d.count > 0) document.getElementById('notifications-link').classList.add('has-unread');
+    }
+    if (msgRes.ok) {
+      const d = await msgRes.json();
+      if (d.success && (d.conversations || []).some(c => c.fanUnreadCount > 0)) {
+        document.getElementById('messages-link').classList.add('has-unread');
+      }
+    }
+  } catch (err) { /* badge is best-effort */ }
+}
+refreshUnreadIndicators();
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch(() => {});
+}
+
+const LIMIT = 20;
+let offset = 0;
+let currentQ = '';
+let currentCountry = '';
+let loading = false;
+
+// Small, common list — the API accepts any 2-letter code via free typing
+// isn't offered here, but this covers the countries this app already has
+// currency/provider support for (services/countryCurrency.js).
+const COUNTRIES = ['UG','NG','KE','GH','ZA','US','GB','CA','BR','MX','ID','PH'];
+const countrySelect = document.getElementById('country-input');
+COUNTRIES.forEach(c => {
+  const opt = document.createElement('option');
+  opt.value = c; opt.textContent = c;
+  countrySelect.appendChild(opt);
+});
+
+function initials(name){
+  return (name || '?').trim().slice(0,1).toUpperCase();
+}
+
+function escapeHtml(str){
+  const div = document.createElement('div');
+  div.textContent = str == null ? '' : String(str);
+  return div.innerHTML;
+}
+
+function renderCard(c){
+  const display = c.displayName || c.username;
+  const avatarInner = c.avatarUrl
+    ? '<img src="' + escapeHtml(c.avatarUrl) + '" alt="">'
+    : escapeHtml(initials(display));
+  const isFollowing = followingSet.has(c.username);
+  return '<div class="creator-card">' +
+    '<a class="card-link" href="/checkout.html?user=' + encodeURIComponent(c.username) + '">' +
+      '<div class="avatar">' + avatarInner + '</div>' +
+      '<div class="info">' +
+        '<div class="name">' + escapeHtml(display) + '</div>' +
+        '<div class="handle">@' + escapeHtml(c.username) + '</div>' +
+        (c.bio ? '<div class="bio">' + escapeHtml(c.bio) + '</div>' : '') +
+      '</div>' +
+      (c.country ? '<span class="country-pill">' + escapeHtml(c.country) + '</span>' : '') +
+    '</a>' +
+    '<button class="follow-btn' + (isFollowing ? ' following' : '') + '" data-username="' + escapeHtml(c.username) + '" data-following="' + isFollowing + '">' +
+      (isFollowing ? 'Following' : 'Follow') +
+    '</button>' +
+  '</div>';
+}
+
+document.getElementById('results').addEventListener('click', async (e) => {
+  const btn = e.target.closest('.follow-btn');
+  if (!btn) return;
+  e.preventDefault();
+
+  if (!fanToken) {
+    window.location.href = '/fan-login.html?return=' + encodeURIComponent('/discover.html');
+    return;
+  }
+
+  const username = btn.dataset.username;
+  const nowFollowing = btn.dataset.following === 'true';
+  btn.disabled = true;
+  try {
+    const res = await fetch(API + '/api/fans/me/follow/' + encodeURIComponent(username), {
+      method: nowFollowing ? 'DELETE' : 'POST',
+      headers: { Authorization: 'Bearer ' + fanToken },
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error(data.message || 'Could not update follow status.');
+    if (nowFollowing) {
+      followingSet.delete(username);
+      btn.dataset.following = 'false';
+      btn.classList.remove('following');
+      btn.textContent = 'Follow';
+    } else {
+      followingSet.add(username);
+      btn.dataset.following = 'true';
+      btn.classList.add('following');
+      btn.textContent = 'Following';
+    }
+  } catch (err) {
+    alert(err.message || 'Network error — please try again.');
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+async function search(reset){
+  if(loading) return;
+  loading = true;
+  const results = document.getElementById('results');
+  const loadMoreBtn = document.getElementById('load-more-btn');
+
+  if(reset){
+    offset = 0;
+    results.innerHTML = '<div class="loading">Loading…</div>';
+  } else {
+    loadMoreBtn.disabled = true;
+    loadMoreBtn.textContent = 'Loading…';
+  }
+
+  try{
+    const qs = new URLSearchParams();
+    if(currentQ) qs.set('q', currentQ);
+    if(currentCountry) qs.set('country', currentCountry);
+    qs.set('limit', LIMIT);
+    qs.set('offset', offset);
+
+    const res = await fetch(API + '/api/discover/creators?' + qs.toString());
+    const data = await res.json();
+    if(!res.ok || !data.success) throw new Error(data.message || 'Search failed.');
+
+    if(reset) results.innerHTML = '';
+    if(data.creators.length === 0 && offset === 0){
+      results.innerHTML = '<div class="empty">No creators found. Try a different search.</div>';
+    } else {
+      results.insertAdjacentHTML('beforeend', data.creators.map(renderCard).join(''));
+    }
+
+    offset += data.creators.length;
+    loadMoreBtn.hidden = data.creators.length < LIMIT;
+    loadMoreBtn.disabled = false;
+    loadMoreBtn.textContent = 'Load more';
+  }catch(err){
+    if(reset) results.innerHTML = '<div class="empty">Could not load creators — try again.</div>';
+  }finally{
+    loading = false;
+  }
+}
+
+let searchDebounce;
+document.getElementById('q-input').addEventListener('input', (e) => {
+  clearTimeout(searchDebounce);
+  searchDebounce = setTimeout(() => {
+    currentQ = e.target.value.trim();
+    search(true);
+  }, 350);
+});
+
+document.getElementById('country-input').addEventListener('change', (e) => {
+  currentCountry = e.target.value;
+  search(true);
+});
+
+document.getElementById('load-more-btn').addEventListener('click', () => search(false));
+
+loadFollowing().then(() => search(true));
+</script>
+
+</body>
+</html>

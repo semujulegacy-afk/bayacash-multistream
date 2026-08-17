@@ -1,0 +1,14 @@
+{
+  "appId": "com.bayacash.app",
+  "appName": "BayaCash",
+  "webDir": "public",
+  "server": {
+    "androidScheme": "https"
+  },
+  "ios": {
+    "contentInset": "automatic"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}

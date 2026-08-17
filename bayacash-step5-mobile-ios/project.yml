@@ -1,0 +1,91 @@
+# XcodeGen project spec. This repo deliberately does NOT commit a
+# .xcodeproj (same reasoning Step 3's README gives for not committing
+# gradlew/gradle-wrapper.jar): a generated project file is a merge-conflict
+# magnet and this environment has no Xcode to generate/verify one against
+# anyway. Generate it once locally:
+#
+#   brew install xcodegen
+#   xcodegen generate
+#   open BayaCashMobile.xcodeproj
+#
+# See DECISIONS.md for why XcodeGen over a hand-committed .pbxproj.
+
+name: BayaCashMobile
+options:
+  bundleIdPrefix: com.bayacash
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+
+packages:
+  HaishinKit:
+    url: https://github.com/HaishinKit/HaishinKit.swift.git
+    from: 2.0.0-beta.7
+
+targets:
+  BayaCashMobile:
+    type: application
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: BayaCashMobile
+    dependencies:
+      - package: HaishinKit
+        product: HaishinKit
+      # HaishinKit 2.1.0 (Aug 2025) split its RTMP types (RTMPConnection,
+      # RTMPStream) out of the base HaishinKit module into this separate
+      # product — needed on top of `HaishinKit` above, not instead of it.
+      # See https://github.com/HaishinKit/HaishinKit.swift/releases/tag/2.1.0
+      - package: HaishinKit
+        product: RTMPHaishinKit
+    info:
+      path: BayaCashMobile/Resources/Info.plist
+      properties:
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        NSCameraUsageDescription: "BayaCash needs your camera to go live."
+        NSMicrophoneUsageDescription: "BayaCash needs your microphone to go live."
+        CFBundleShortVersionString: "1.0"
+        CFBundleVersion: "1"
+        BACKEND_BASE_URL: "$(BACKEND_BASE_URL)"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.bayacash.mobile
+        # Debug builds can point at a local backend by overriding this at
+        # build time, e.g.:
+        #   xcodebuild -scheme BayaCashMobile BACKEND_BASE_URL='http://localhost:5000'
+        # Mirrors Step 3's -PBACKEND_BASE_URL Gradle property. Production
+        # value lives in Config/Config.swift's release fallback — see
+        # DECISIONS.md for why this isn't secrets-managed further for an MVP.
+        BACKEND_BASE_URL: "https://api.bayacash.app"
+
+  BayaCashMobileTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: BayaCashMobileTests
+    dependencies:
+      - target: BayaCashMobile
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+
+schemes:
+  BayaCashMobile:
+    build:
+      targets:
+        BayaCashMobile: all
+        BayaCashMobileTests: [test]
+    test:
+      targets:
+        - BayaCashMobileTests
+    run:
+      config: Debug

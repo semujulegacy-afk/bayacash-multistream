@@ -1,0 +1,421 @@
+openapi: 3.0.3
+info:
+  title: BayaCash Public API
+  version: '1.0'
+  description: |
+    Read-only API for a creator's own scripts, spreadsheets, or dashboards —
+    authenticated with an API key instead of the login session used by the
+    BayaCash dashboard itself.
+
+    **This API is deliberately read-only.** No endpoint here can move money,
+    change account settings, or trigger a withdrawal — those still require
+    logging in and using the full session-based flow. Only a `read` scope
+    exists today; if a `write` scope is added in the future it will appear
+    as new, separately-scoped endpoints rather than changing what an
+    existing key can do.
+
+    ### Getting an API key
+    API keys are created from your BayaCash dashboard (or by a logged-in
+    creator calling `POST /api/api-keys`, which is session-authenticated
+    and not part of this API). The full key is shown exactly once at
+    creation time — store it somewhere safe. There is no way to retrieve a
+    lost key; revoke it and create a new one instead.
+
+    ### Rate limits
+    Every response includes standard `RateLimit-*` headers. The limit
+    depends on your key's tier:
+
+    | Tier | Requests / minute |
+    |------|-------------------|
+    | free | 30 |
+    | standard | 120 |
+    | pro | 600 |
+
+    A request over the limit gets `429` with the body shown under
+    **RateLimited** below. Your key's tier is set by BayaCash, not
+    self-service — contact support if you need a higher tier.
+
+    ### Errors
+    Every error response has the same shape:
+    `{ "success": false, "message": "human-readable explanation" }`.
+    There is no machine-readable error code today — match on HTTP status
+    and, if you need to, the message text.
+  contact:
+    name: BayaCash
+servers:
+  - url: /api/v1
+    description: Production (relative to whichever host you're calling)
+
+security:
+  - ApiKeyAuth: []
+
+tags:
+  - name: Account
+    description: The authenticated key's own creator account
+  - name: Transactions
+    description: Read-only transaction history
+  - name: Goals
+    description: Tip goal history
+  - name: Subscriptions
+    description: Recurring subscriber history
+  - name: Disputes
+    description: Chargeback/dispute history
+
+paths:
+  /me:
+    get:
+      operationId: getMe
+      tags: [Account]
+      summary: Get the authenticated key's own account summary
+      description: >
+        Returns the balance and currency for the creator this API key
+        belongs to. There is no path or query parameter for a username —
+        a key can only ever read its own creator's data.
+      responses:
+        '200':
+          description: Account summary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeResponse'
+              example:
+                success: true
+                username: alice
+                balance: '123.45'
+                currency: USD
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /transactions:
+    get:
+      operationId: listTransactions
+      tags: [Transactions]
+      summary: List recent transactions, most recent first
+      description: >
+        Returns transactions for the authenticated key's own creator only.
+        `amount` is the creator's own take: `creatorReceives` for tips,
+        falling back to `withdrawAmount` for payout-type rows.
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          description: Number of transactions to return. Clamped to 1–100; defaults to 20 (including for non-numeric or out-of-range input).
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Transaction list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionsResponse'
+              example:
+                success: true
+                transactions:
+                  - transactionId: tx_abc123
+                    type: tip
+                    status: success
+                    amount: '9.50'
+                    currency: USD
+                    createdAt: '2026-03-01T00:00:00.000Z'
+                  - transactionId: tx_def456
+                    type: payout
+                    status: success
+                    amount: '50.00'
+                    currency: USD
+                    createdAt: '2026-02-15T00:00:00.000Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /goals:
+    get:
+      operationId: listGoals
+      tags: [Goals]
+      summary: List tip goal history, most recent first
+      description: >
+        Every goal the authenticated key's own creator has created —
+        active, completed, or cancelled. Identical fields to what the
+        creator dashboard itself shows.
+      responses:
+        '200':
+          description: Goal history
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GoalsResponse'
+              example:
+                success: true
+                goals:
+                  - goalId: goal_abc123
+                    label: New mic fund
+                    targetAmount: '500.00'
+                    currentAmount: '120.00'
+                    currency: USD
+                    status: active
+                    createdAt: '2026-01-01T00:00:00.000Z'
+                    completedAt: null
+                    updatedAt: '2026-01-05T00:00:00.000Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /subscriptions:
+    get:
+      operationId: listSubscriptions
+      tags: [Subscriptions]
+      summary: List active/past-due recurring subscribers, plus MRR
+      description: >
+        `monthlyRecurringRevenue` sums `creatorReceives` across
+        `status=active` subscribers only (matching the dashboard's own
+        calculation) — `past_due` subscribers are included in the list but
+        excluded from that total. Provider-internal identifiers (Stripe
+        customer/subscription/checkout-session IDs) are intentionally not
+        included.
+      responses:
+        '200':
+          description: Subscriber list and MRR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubscriptionsResponse'
+              example:
+                success: true
+                count: 2
+                monthlyRecurringRevenue: '24.50'
+                subscribers:
+                  - subscriptionId: sub_abc123
+                    fanEmail: fan@example.com
+                    fanName: Jamie
+                    status: active
+                    currency: USD
+                    creatorReceives: '9.00'
+                    currentPeriodEnd: '2026-04-01T00:00:00.000Z'
+                    cancelAtPeriodEnd: false
+                    createdAt: '2026-01-01T00:00:00.000Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /disputes:
+    get:
+      operationId: listDisputes
+      tags: [Disputes]
+      summary: List dispute/chargeback history, most recent first
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: Filter to one status. No error is returned for an unrecognized value — it simply matches nothing.
+          schema:
+            type: string
+            enum: [needs_response, under_review, won, lost]
+      responses:
+        '200':
+          description: Dispute history
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisputesResponse'
+              example:
+                success: true
+                disputes:
+                  - id: dispute_abc123
+                    transactionId: tx_def456
+                    provider: stripe
+                    reason: fraudulent
+                    amountAtRisk: '50.00'
+                    currency: USD
+                    status: needs_response
+                    openedAt: '2026-01-01T00:00:00.000Z'
+                    resolvedAt: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+      description: >
+        The full API key shown once at creation time (looks like
+        `bk_live_<hex>`). Never send the same key from client-side/browser
+        code — treat it like a password.
+
+  schemas:
+    MeResponse:
+      type: object
+      required: [success, username, balance, currency]
+      properties:
+        success:
+          type: boolean
+          example: true
+        username:
+          type: string
+          example: alice
+        balance:
+          type: string
+          description: Decimal string, not a float — parse carefully to avoid rounding errors.
+          example: '123.45'
+        currency:
+          type: string
+          example: USD
+
+    Transaction:
+      type: object
+      properties:
+        transactionId:
+          type: string
+          example: tx_abc123
+        type:
+          type: string
+          enum: [tip, payout, refund, subscription]
+          example: tip
+        status:
+          type: string
+          example: success
+        amount:
+          type: string
+          description: Decimal string. creatorReceives for tips/subscriptions; withdrawAmount for payouts.
+          example: '9.50'
+        currency:
+          type: string
+          example: USD
+        createdAt:
+          type: string
+          format: date-time
+
+    TransactionsResponse:
+      type: object
+      required: [success, transactions]
+      properties:
+        success:
+          type: boolean
+          example: true
+        transactions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Transaction'
+
+    Goal:
+      type: object
+      properties:
+        goalId: { type: string, example: goal_abc123 }
+        label: { type: string, example: New mic fund }
+        targetAmount: { type: string, example: '500.00' }
+        currentAmount: { type: string, example: '120.00' }
+        currency: { type: string, example: USD }
+        status: { type: string, enum: [active, completed, cancelled], example: active }
+        createdAt: { type: string, format: date-time }
+        completedAt: { type: string, format: date-time, nullable: true }
+        updatedAt: { type: string, format: date-time }
+
+    GoalsResponse:
+      type: object
+      required: [success, goals]
+      properties:
+        success: { type: boolean, example: true }
+        goals:
+          type: array
+          items:
+            $ref: '#/components/schemas/Goal'
+
+    Subscriber:
+      type: object
+      properties:
+        subscriptionId: { type: string, example: sub_abc123 }
+        fanEmail: { type: string, format: email }
+        fanName: { type: string, nullable: true }
+        status: { type: string, enum: [active, past_due], example: active }
+        currency: { type: string, example: USD }
+        creatorReceives:
+          type: string
+          description: Decimal string — this creator's share of the recurring charge.
+          example: '9.00'
+        currentPeriodEnd: { type: string, format: date-time }
+        cancelAtPeriodEnd: { type: boolean }
+        createdAt: { type: string, format: date-time }
+
+    SubscriptionsResponse:
+      type: object
+      required: [success, count, monthlyRecurringRevenue, subscribers]
+      properties:
+        success: { type: boolean, example: true }
+        count: { type: integer, example: 2 }
+        monthlyRecurringRevenue:
+          type: string
+          description: Sum of creatorReceives across status=active subscribers only.
+          example: '24.50'
+        subscribers:
+          type: array
+          items:
+            $ref: '#/components/schemas/Subscriber'
+
+    Dispute:
+      type: object
+      properties:
+        id: { type: string, example: dispute_abc123 }
+        transactionId: { type: string, example: tx_def456 }
+        provider: { type: string, example: stripe }
+        reason: { type: string, example: fraudulent }
+        amountAtRisk: { type: string, example: '50.00' }
+        currency: { type: string, example: USD }
+        status: { type: string, enum: [needs_response, under_review, won, lost], example: needs_response }
+        openedAt: { type: string, format: date-time }
+        resolvedAt: { type: string, format: date-time, nullable: true }
+
+    DisputesResponse:
+      type: object
+      required: [success, disputes]
+      properties:
+        success: { type: boolean, example: true }
+        disputes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Dispute'
+
+    ErrorResponse:
+      type: object
+      required: [success, message]
+      properties:
+        success:
+          type: boolean
+          example: false
+        message:
+          type: string
+          example: Invalid or revoked API key.
+
+  responses:
+    Unauthorized:
+      description: Missing, invalid, or revoked API key
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            missingHeader:
+              summary: No X-API-Key header sent
+              value: { success: false, message: 'Missing X-API-Key header.' }
+            invalidKey:
+              summary: Key not found, revoked, or fails verification
+              value: { success: false, message: 'Invalid or revoked API key.' }
+    RateLimited:
+      description: Too many requests for this key's tier
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            message: API rate limit exceeded for this key. Upgrade your key tier or retry shortly.

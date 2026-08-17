@@ -1,0 +1,123 @@
+name: iOS — build & unit tests
+
+# Verifies bayacash-step5-mobile-ios (Step 5 of the blueprint) actually
+# compiles against the real HaishinKit package and runs its XCTest
+# suite. First real signal on the "written but not compiled" caveat in
+# that repo's own DECISIONS.md — see HaishinKitRtmpController.swift and
+# ScreenObjectOverlayCompositor.swift, the two files flagged there as
+# carrying the most risk.
+#
+# Needs a macOS runner (GitHub-hosted macos-latest ships Xcode
+# pre-installed) — unlike Android, there's no way to build/test an iOS
+# app on Linux.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "bayacash-step5-mobile-ios/**"
+      - ".github/workflows/ios.yml"
+  pull_request:
+    paths:
+      - "bayacash-step5-mobile-ios/**"
+      - ".github/workflows/ios.yml"
+  workflow_dispatch: {} # lets you trigger it manually from the Actions tab, no push needed
+
+defaults:
+  run:
+    working-directory: bayacash-step5-mobile-ios
+
+jobs:
+  build-and-test:
+    runs-on: macos-latest
+    steps:
+      - name: Check out repo
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode.app
+
+      - name: Show Xcode & Swift versions
+        run: xcodebuild -version && swift --version
+
+      # This repo deliberately doesn't commit a .xcodeproj (see its own
+      # README — a generated project file is a merge-conflict magnet,
+      # and there was no Xcode available to generate/validate one
+      # against when it was written). XcodeGen turns project.yml into a
+      # real .xcodeproj here, on a runner that actually has Xcode.
+      - name: Install XcodeGen and xcbeautify
+        run: brew install xcodegen xcbeautify
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      # Resolves the HaishinKit Swift Package pinned in project.yml
+      # (2.0.0-beta.7) — this step is where you'll first find out if
+      # that version still resolves/exists, before anything even tries
+      # to compile against its API.
+      - name: Resolve Swift Package dependencies
+        run: |
+          xcodebuild -resolvePackageDependencies \
+            -project BayaCashMobile.xcodeproj \
+            -scheme BayaCashMobile
+
+      # Hardcoding a device name like "iPhone 15" goes stale every few
+      # months as GitHub's macos-latest image rotates its simulator
+      # lineup (Apple drops old devices from new Xcode's default
+      # simulator set) — this is exactly what broke the first real run
+      # of this workflow. Instead, ask simctl for whatever iPhone
+      # simulator actually exists right now and use its UDID directly,
+      # so this keeps working across image updates without edits here.
+      - name: Pick an available iPhone simulator
+        id: simulator
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; data=json.load(sys.stdin); print(next((d['udid'] for rt,devs in data['devices'].items() if 'iOS' in rt for d in devs if d['name'].startswith('iPhone') and d['isAvailable']), ''))")
+          if [ -z "$UDID" ]; then
+            echo "No available iPhone simulator found on this runner." >&2
+            xcrun simctl list devices available
+            exit 1
+          fi
+          echo "Selected simulator UDID: $UDID"
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+
+      - name: List available simulators (for reference/debugging)
+        run: xcrun simctl list devices available | grep iPhone
+
+      # Builds the app target itself against the real HaishinKit API —
+      # this is the step most likely to surface exactly the kind of
+      # fix HaishinKitRtmpController.swift's header comment anticipates
+      # (e.g. a renamed method on the async connect/publish surface).
+      - name: Build app
+        run: |
+          xcodebuild build \
+            -project BayaCashMobile.xcodeproj \
+            -scheme BayaCashMobile \
+            -destination "id=${{ steps.simulator.outputs.udid }}" \
+            -skipMacroValidation \
+            CODE_SIGNING_ALLOWED=NO \
+            | xcbeautify || true
+
+      # Runs the 22 XCTest files (validators/parsers/reducers/repos/view
+      # models) against the Simulator. The Simulator has no real camera,
+      # so this cannot validate HaishinKitRtmpController/
+      # ScreenObjectOverlayCompositor's actual streaming behavior (see
+      # DEVICE_TESTING.md) — but it DOES confirm the whole app compiles
+      # and every test in BayaCashMobileTests passes or fails for real.
+      - name: Run unit tests
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project BayaCashMobile.xcodeproj \
+            -scheme BayaCashMobile \
+            -destination "id=${{ steps.simulator.outputs.udid }}" \
+            -resultBundlePath TestResults.xcresult \
+            CODE_SIGNING_ALLOWED=NO \
+            | xcbeautify
+
+      - name: Upload test results
+        if: always() # upload even if tests failed, so you can see *why*
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-test-results
+          path: bayacash-step5-mobile-ios/TestResults.xcresult
+          retention-days: 14

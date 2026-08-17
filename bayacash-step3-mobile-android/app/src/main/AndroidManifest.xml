@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Capture pipeline -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.camera" android:required="true" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="true" />
+
+    <!-- RTMP push to the destination / relay -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!-- Keeps the stream alive when the screen would otherwise sleep or the
+         app is backgrounded mid-broadcast (StreamPack's foreground Service
+         from streampack-services — see streaming/StreamPackRtmpStreamer.kt) -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <application
+        android:name=".BayaCashApp"
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:theme="@style/Theme.BayaCash"
+        android:usesCleartextTraffic="false">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|keyboardHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- StreamPack's bundled Service (streampack-services) keeps camera
+             capture + encode + RTMP push running as a foreground service
+             while live, independent of the Activity lifecycle — matters on
+             budget devices, which are more aggressive about killing
+             backgrounded app processes (see DEVICE_TESTING.md). Declared
+             here per StreamPack's setup docs; no custom Service subclass
+             needed for the MVP. -->
+        <service
+            android:name="io.github.thibaultbee.streampack.services.DefaultCameraStreamerService"
+            android:exported="false"
+            android:foregroundServiceType="camera|microphone" />
+
+    </application>
+</manifest>

@@ -1,0 +1,36 @@
+# docker-compose.yml — local dev, or a straightforward single-VPS deploy.
+#
+# Two containers: MediaMTX (ingest + auth webhook target) and the
+# auth-bridge (this repo's Node service, which MediaMTX calls into and
+# which spawns ffmpeg fan-out processes).
+#
+# Both run with `network_mode: host`, deliberately, rather than a Docker
+# bridge network. mediamtx.yml hard-codes 127.0.0.1 for its auth/hook
+# callback URLs (see the file's own comments) so the exact same config
+# works whether MediaMTX runs bare-metal (DEPLOY.md's systemd path) or in
+# Docker — host networking keeps that true instead of forcing a
+# Docker-only rewrite to service-name DNS. Host networking is Linux-only,
+# which is fine: this is a single-purpose Linux VPS, not a portable
+# multi-platform image.
+#
+# See DEPLOY.md for the plain-systemd alternative (no Docker at all) if
+# the VPS plan is tight on resources.
+
+services:
+  mediamtx:
+    image: bluenviron/mediamtx:latest
+    container_name: bayacash-relay-mediamtx
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ./mediamtx.yml:/mediamtx.yml:ro
+
+  auth-bridge:
+    build: .
+    container_name: bayacash-relay-authbridge
+    restart: unless-stopped
+    network_mode: host
+    env_file:
+      - .env
+    depends_on:
+      - mediamtx

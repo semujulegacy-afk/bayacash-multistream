@@ -1,0 +1,27 @@
+[Unit]
+Description=BayaCash relay auth-bridge (MediaMTX hooks + ffmpeg fan-out)
+After=network.target bayacash-relay-mediamtx.service
+Wants=bayacash-relay-mediamtx.service
+
+[Service]
+Type=simple
+User=bayacash-relay
+WorkingDirectory=/opt/bayacash-relay-server
+EnvironmentFile=/opt/bayacash-relay-server/.env
+ExecStart=/usr/bin/node /opt/bayacash-relay-server/src/server.js
+Restart=on-failure
+RestartSec=3
+# ffmpeg child processes are spawned by this process; kill the whole
+# cgroup on stop so a restart doesn't leave orphaned pushes running
+# alongside a fresh supervisor that doesn't know about them.
+KillMode=control-group
+
+# Light sandboxing — this process needs to spawn ffmpeg and reach the
+# network (backend + destinations), nothing else.
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/bayacash-relay-server
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

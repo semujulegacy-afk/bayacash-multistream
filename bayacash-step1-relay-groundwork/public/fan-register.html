@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#000000">
+<title>Create your account — BayaCash</title>
+<link rel="manifest" href="/manifest.json">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+html,body{min-height:100%;background:#000;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#fff;}
+.wrap{max-width:420px;margin:0 auto;padding:48px 20px 60px;min-height:100vh;display:flex;flex-direction:column;justify-content:center;}
+.head{text-align:center;margin-bottom:28px;}
+.head h1{font-size:1.5rem;font-weight:800;}
+.head h1 span{color:#7FD1B0;}
+.head p{font-size:0.85rem;color:rgba(255,255,255,0.45);margin-top:6px;}
+label{display:block;font-size:0.78rem;color:rgba(255,255,255,0.55);margin:14px 0 6px;}
+input{width:100%;background:#111;border:1px solid rgba(255,255,255,0.1);border-radius:12px;padding:13px 14px;color:#fff;font-size:0.95rem;outline:none;}
+input:focus{border-color:#7FD1B0;}
+input::placeholder{color:rgba(255,255,255,0.3);}
+.hint{font-size:0.72rem;color:rgba(255,255,255,0.35);margin-top:6px;}
+button.primary{width:100%;margin-top:22px;padding:14px;border-radius:12px;border:none;background:#7FD1B0;color:#06231a;font-size:0.95rem;font-weight:700;cursor:pointer;}
+button.primary:disabled{opacity:0.5;}
+button.link{display:block;width:100%;background:none;border:none;color:rgba(255,255,255,0.5);font-size:0.82rem;margin-top:14px;cursor:pointer;text-align:center;}
+.error{background:rgba(156,59,46,0.15);border:1px solid rgba(156,59,46,0.4);color:#F4B8AC;padding:10px 12px;border-radius:10px;font-size:0.82rem;margin-top:14px;display:none;}
+.success{background:rgba(127,209,176,0.12);border:1px solid rgba(127,209,176,0.35);color:#B7EAD6;padding:10px 12px;border-radius:10px;font-size:0.82rem;margin-top:14px;display:none;}
+.foot{text-align:center;margin-top:24px;font-size:0.82rem;color:rgba(255,255,255,0.4);}
+.foot a{color:#7FD1B0;text-decoration:none;font-weight:600;}
+.code-row input{letter-spacing:0.4em;text-align:center;font-size:1.2rem;font-weight:700;}
+#verify-step{display:none;}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <div id="register-step">
+    <div class="head">
+      <h1>Join <span>BayaCash</span></h1>
+      <p>Create a fan account to keep your tip history and support your favorite creators.</p>
+    </div>
+
+    <form id="register-form">
+      <label for="displayName">Display name (optional)</label>
+      <input type="text" id="displayName" maxlength="40" placeholder="What creators &amp; leaderboards see">
+
+      <label for="email">Email</label>
+      <input type="email" id="email" required placeholder="you@example.com">
+
+      <label for="password">Password</label>
+      <input type="password" id="password" required placeholder="At least 8 characters">
+      <div class="hint">Minimum 8 characters.</div>
+
+      <button type="submit" class="primary" id="register-btn">Create account</button>
+    </form>
+
+    <div class="error" id="register-error"></div>
+    <div class="foot">Already have an account? <a href="/fan-login.html">Log in</a></div>
+  </div>
+
+  <div id="verify-step">
+    <div class="head">
+      <h1>Check your <span>inbox</span></h1>
+      <p id="verify-subtitle">We sent a 6-digit code to your email.</p>
+    </div>
+
+    <form id="verify-form">
+      <label for="code">Verification code</label>
+      <div class="code-row">
+        <input type="text" id="code" inputmode="numeric" pattern="[0-9]*" maxlength="6" required placeholder="000000">
+      </div>
+      <button type="submit" class="primary" id="verify-btn">Verify &amp; continue</button>
+    </form>
+
+    <button type="button" class="link" id="resend-btn">Resend code</button>
+    <div class="error" id="verify-error"></div>
+    <div class="success" id="verify-success"></div>
+  </div>
+
+</div>
+
+<script src="/js/api-config.js"></script>
+<script>
+const API = window.BAYACASH_API_BASE;
+let pendingEmail = '';
+
+const registerForm  = document.getElementById('register-form');
+const registerBtn   = document.getElementById('register-btn');
+const registerError = document.getElementById('register-error');
+const verifyForm    = document.getElementById('verify-form');
+const verifyBtn     = document.getElementById('verify-btn');
+const verifyError   = document.getElementById('verify-error');
+const verifySuccess = document.getElementById('verify-success');
+const resendBtn     = document.getElementById('resend-btn');
+
+function showStep(step){
+  document.getElementById('register-step').style.display = step === 'register' ? 'block' : 'none';
+  document.getElementById('verify-step').style.display = step === 'verify' ? 'block' : 'none';
+}
+
+registerForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  registerError.style.display = 'none';
+  registerBtn.disabled = true;
+  registerBtn.textContent = 'Creating account…';
+
+  const displayName = document.getElementById('displayName').value.trim();
+  const email = document.getElementById('email').value.trim();
+  const password = document.getElementById('password').value;
+
+  try {
+    const res = await fetch(API + '/api/fans/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password, displayName: displayName || undefined }),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      registerError.textContent = data.message || 'Registration failed.';
+      registerError.style.display = 'block';
+      registerBtn.disabled = false;
+      registerBtn.textContent = 'Create account';
+      return;
+    }
+    pendingEmail = email;
+    document.getElementById('verify-subtitle').textContent = `We sent a 6-digit code to ${email}.`;
+    showStep('verify');
+  } catch (err) {
+    registerError.textContent = 'Network error — please try again.';
+    registerError.style.display = 'block';
+    registerBtn.disabled = false;
+    registerBtn.textContent = 'Create account';
+  }
+});
+
+verifyForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  verifyError.style.display = 'none';
+  verifyBtn.disabled = true;
+  verifyBtn.textContent = 'Verifying…';
+
+  const code = document.getElementById('code').value.trim();
+
+  try {
+    const res = await fetch(API + '/api/fans/verify-email', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: pendingEmail, code }),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      verifyError.textContent = data.message || 'Verification failed.';
+      verifyError.style.display = 'block';
+      verifyBtn.disabled = false;
+      verifyBtn.textContent = 'Verify & continue';
+      return;
+    }
+    if (data.token) {
+      localStorage.setItem('bayacash_fan_token', data.token);
+    }
+    const raw = new URLSearchParams(window.location.search).get('return');
+    const returnPath = (raw && raw.startsWith('/') && !raw.startsWith('//')) ? raw : '/fan-account.html';
+    window.location.href = returnPath;
+  } catch (err) {
+    verifyError.textContent = 'Network error — please try again.';
+    verifyError.style.display = 'block';
+    verifyBtn.disabled = false;
+    verifyBtn.textContent = 'Verify & continue';
+  }
+});
+
+resendBtn.addEventListener('click', async () => {
+  verifyError.style.display = 'none';
+  verifySuccess.style.display = 'none';
+  resendBtn.disabled = true;
+  resendBtn.textContent = 'Sending…';
+  try {
+    const res = await fetch(API + '/api/fans/resend-verification', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: pendingEmail }),
+    });
+    const data = await res.json();
+    verifySuccess.textContent = data.message || 'A new code has been sent.';
+    verifySuccess.style.display = 'block';
+  } catch (err) {
+    verifyError.textContent = 'Network error — please try again.';
+    verifyError.style.display = 'block';
+  }
+  resendBtn.disabled = false;
+  resendBtn.textContent = 'Resend code';
+});
+</script>
+</body>
+</html>

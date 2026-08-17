@@ -1,0 +1,17 @@
+[Unit]
+Description=BayaCash relay ingest (MediaMTX)
+After=network.target
+
+[Service]
+Type=simple
+User=bayacash-relay
+ExecStart=/usr/local/bin/mediamtx /opt/bayacash-relay-server/mediamtx.yml
+Restart=on-failure
+RestartSec=3
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#000000">
+<title>Notifications — BayaCash</title>
+<link rel="manifest" href="/manifest.json">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+html,body{min-height:100%;background:#000;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#fff;}
+.wrap{max-width:720px;margin:0 auto;padding:24px 16px 90px;}
+.topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;gap:10px;}
+.topbar h1{font-size:1.2rem;font-weight:800;}
+.topbar h1 span{color:#7FD1B0;}
+.topbar-links{display:flex;gap:14px;align-items:center;flex-shrink:0;}
+.topbar-links a{color:rgba(255,255,255,0.5);text-decoration:none;font-size:0.82rem;}
+.mark-all{background:transparent;border:1px solid rgba(255,255,255,0.15);color:#fff;font-size:0.78rem;font-weight:600;padding:8px 12px;border-radius:20px;cursor:pointer;margin-bottom:14px;}
+.mark-all:disabled{opacity:0.5;}
+.card{background:#111;border-radius:16px;padding:14px 16px;margin-bottom:10px;display:flex;gap:12px;align-items:flex-start;cursor:pointer;}
+.card.unread{background:rgba(127,209,176,0.08);border:1px solid rgba(127,209,176,0.25);}
+.dot{width:8px;height:8px;border-radius:50%;background:#7FD1B0;margin-top:6px;flex-shrink:0;}
+.dot.hidden{visibility:hidden;}
+.content{min-width:0;flex:1;}
+.title{font-weight:700;font-size:0.9rem;}
+.body{font-size:0.82rem;color:rgba(255,255,255,0.55);margin-top:3px;}
+.time{font-size:0.72rem;color:rgba(255,255,255,0.35);margin-top:5px;}
+.empty,.loading{text-align:center;color:rgba(255,255,255,0.4);font-size:0.85rem;padding:60px 0;}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <div class="topbar">
+    <h1>Notifi<span>cations</span></h1>
+    <div class="topbar-links">
+      <a href="/discover.html">Discover</a>
+      <a href="/fan-messages.html">Messages</a>
+      <a href="/fan-account.html">Account</a>
+    </div>
+  </div>
+
+  <button class="mark-all" id="mark-all-btn">Mark all as read</button>
+
+  <div id="list"><div class="loading">Loading…</div></div>
+</div>
+
+<script src="/js/api-config.js"></script>
+<script>
+const API = window.BAYACASH_API_BASE;
+const token = localStorage.getItem('bayacash_fan_token');
+
+if (!token) {
+  window.location.href = '/fan-login.html?return=' + encodeURIComponent('/fan-notifications.html');
+}
+
+function authHeaders() {
+  return { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token };
+}
+
+async function authedFetch(path, opts) {
+  const res = await fetch(API + path, Object.assign({}, opts, { headers: authHeaders() }));
+  if (res.status === 401) {
+    localStorage.removeItem('bayacash_fan_token');
+    window.location.href = '/fan-login.html?return=' + encodeURIComponent('/fan-notifications.html');
+    throw new Error('Not authenticated');
+  }
+  return res;
+}
+
+function escapeHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function timeAgo(iso) {
+  const d = new Date(iso);
+  const diffMs = Date.now() - d.getTime();
+  const mins = Math.floor(diffMs / 60000);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return mins + 'm ago';
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return hrs + 'h ago';
+  const days = Math.floor(hrs / 24);
+  if (days < 7) return days + 'd ago';
+  return d.toLocaleDateString();
+}
+
+async function loadNotifications() {
+  const list = document.getElementById('list');
+  try {
+    const res = await authedFetch('/api/notifications/fan?limit=100', { method: 'GET' });
+    const data = await res.json();
+    if (!data.success || !data.notifications.length) {
+      list.innerHTML = '<div class="empty">No notifications yet — follow a creator on <a href="/discover.html" style="color:#7FD1B0;">Discover</a> to hear when they go live or hit a goal.</div>';
+      return;
+    }
+    list.innerHTML = data.notifications.map(n => `
+      <div class="card ${n.readAt ? '' : 'unread'}" data-id="${escapeHtml(n.id)}" data-url="${escapeHtml((n.data && n.data.url) || '')}" onclick="openNotification(this)">
+        <div class="dot ${n.readAt ? 'hidden' : ''}"></div>
+        <div class="content">
+          <div class="title">${escapeHtml(n.title)}</div>
+          ${n.body ? `<div class="body">${escapeHtml(n.body)}</div>` : ''}
+          <div class="time">${timeAgo(n.createdAt)}</div>
+        </div>
+      </div>
+    `).join('');
+  } catch (err) {
+    list.innerHTML = '<div class="empty">Couldn\'t load notifications — try again.</div>';
+  }
+}
+
+async function openNotification(card) {
+  const id = card.dataset.id;
+  if (card.classList.contains('unread')) {
+    card.classList.remove('unread');
+    card.querySelector('.dot').classList.add('hidden');
+    try { await authedFetch('/api/notifications/fan/' + encodeURIComponent(id) + '/read', { method: 'POST' }); }
+    catch (err) { /* best-effort */ }
+  }
+  // Deep-link, when the notification carries one (data.url on
+  // creator.live / creator.goal_reached — see services/fanFollows.js).
+  const url = card.dataset.url;
+  if (url) window.location.href = url;
+}
+
+document.getElementById('mark-all-btn').addEventListener('click', async (e) => {
+  const btn = e.target;
+  btn.disabled = true;
+  try {
+    await authedFetch('/api/notifications/fan/read-all', { method: 'POST' });
+    loadNotifications();
+  } catch (err) {
+    alert('Network error — please try again.');
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+loadNotifications();
+</script>
+</body>
+</html>

@@ -1,0 +1,2064 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BayaCash — Admin</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap');
+
+  :root{
+    --paper:#F4F1E8;
+    --ink:#1C1B17;
+    --ink-soft:#5B5848;
+    --line:#D8D2BE;
+    --line-strong:#1C1B17;
+    --stamp:#1C5E4A;
+    --stamp-soft:#E3EEE8;
+    --alert:#9C3B2E;
+    --alert-soft:#F4E3DF;
+    --amber:#96661B;
+    --amber-soft:#F3E9D6;
+    --card:#FFFFFF;
+    --sidebar-w:220px;
+  }
+
+  *{box-sizing:border-box;margin:0;padding:0;}
+
+  body{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Inter',sans-serif;
+    min-height:100vh;
+  }
+
+  a{color:inherit;}
+
+  /* ── Login screen ─────────────────────────────────────────── */
+  #loginScreen{
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:24px;
+  }
+  .login-card{
+    width:100%;
+    max-width:380px;
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:2px;
+    padding:32px;
+    position:relative;
+  }
+  .login-card::before{
+    content:"";
+    position:absolute;
+    left:0; top:18px; bottom:18px;
+    width:3px;
+    background:var(--stamp);
+  }
+  .wordmark{
+    font-family:'Space Grotesk',sans-serif;
+    font-weight:700;
+    font-size:1.5rem;
+    letter-spacing:-0.02em;
+    margin-bottom:4px;
+  }
+  .wordmark span{color:var(--stamp);}
+  .login-sub{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:0.78rem;
+    color:var(--ink-soft);
+    margin-bottom:24px;
+  }
+  .field{margin-bottom:14px;}
+  .field label{
+    display:block;
+    font-size:0.72rem;
+    font-family:'IBM Plex Mono',monospace;
+    text-transform:uppercase;
+    letter-spacing:0.04em;
+    color:var(--ink-soft);
+    margin-bottom:6px;
+  }
+  .field input, .field select, .field textarea{
+    width:100%;
+    padding:9px 11px;
+    border:1px solid var(--line);
+    border-radius:2px;
+    font-family:'Inter',sans-serif;
+    font-size:0.9rem;
+    background:var(--paper);
+    color:var(--ink);
+  }
+  .field input:focus, .field select:focus, .field textarea:focus{
+    outline:none;
+    border-color:var(--stamp);
+  }
+  .btn{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    gap:6px;
+    padding:9px 16px;
+    border-radius:2px;
+    border:1px solid var(--line-strong);
+    background:var(--ink);
+    color:var(--paper);
+    font-family:'Inter',sans-serif;
+    font-size:0.85rem;
+    font-weight:500;
+    cursor:pointer;
+    white-space:nowrap;
+  }
+  .btn:hover{opacity:0.85;}
+  .btn:disabled{opacity:0.4;cursor:not-allowed;}
+  .btn.secondary{background:transparent;color:var(--ink);border-color:var(--line);}
+  .btn.danger{background:var(--alert);border-color:var(--alert);color:#fff;}
+  .btn.ghost{background:transparent;border:none;color:var(--stamp);padding:4px 8px;font-size:0.8rem;}
+  .btn.small{padding:5px 10px;font-size:0.78rem;}
+  .btn-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;}
+  .login-toggle{
+    margin-top:16px;
+    text-align:center;
+    font-size:0.78rem;
+    font-family:'IBM Plex Mono',monospace;
+    color:var(--ink-soft);
+    cursor:pointer;
+    text-decoration:underline;
+  }
+  .login-error{
+    background:var(--alert-soft);
+    color:var(--alert);
+    border:1px solid var(--alert);
+    padding:8px 10px;
+    border-radius:2px;
+    font-size:0.8rem;
+    margin-bottom:14px;
+    display:none;
+  }
+
+  /* ── App shell ─────────────────────────────────────────────── */
+  #app{display:none;min-height:100vh;}
+  .shell{display:flex;min-height:100vh;}
+
+  .sidebar{
+    width:var(--sidebar-w);
+    flex-shrink:0;
+    background:var(--ink);
+    color:var(--paper);
+    padding:22px 0;
+    position:sticky;
+    top:0;
+    height:100vh;
+    overflow-y:auto;
+  }
+  .sidebar .wordmark{color:var(--paper);padding:0 20px;margin-bottom:2px;}
+  .sidebar .wordmark span{color:#7FD1B0;}
+  .sidebar .who{
+    padding:0 20px;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:0.7rem;
+    color:#B9B6A6;
+    margin-bottom:22px;
+  }
+  .nav-group-label{
+    padding:14px 20px 6px;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:0.65rem;
+    text-transform:uppercase;
+    letter-spacing:0.06em;
+    color:#8A8776;
+  }
+  .nav-item{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:8px 20px;
+    font-size:0.85rem;
+    cursor:pointer;
+    color:#D8D2BE;
+    border-left:3px solid transparent;
+  }
+  .nav-item:hover{background:rgba(255,255,255,0.06);}
+  .nav-item.active{
+    color:#fff;
+    border-left-color:#7FD1B0;
+    background:rgba(255,255,255,0.08);
+  }
+  .nav-badge{
+    background:var(--alert);
+    color:#fff;
+    font-size:0.65rem;
+    font-family:'IBM Plex Mono',monospace;
+    padding:1px 6px;
+    border-radius:10px;
+    min-width:16px;
+    text-align:center;
+  }
+  .logout-row{padding:16px 20px 0;margin-top:12px;border-top:1px solid rgba(255,255,255,0.12);}
+  .logout-row .btn{width:100%;}
+
+  .main{flex:1;min-width:0;padding:28px 32px 80px;}
+  .page-head{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-end;
+    border-bottom:2px solid var(--line-strong);
+    padding-bottom:14px;
+    margin-bottom:22px;
+    gap:16px;
+    flex-wrap:wrap;
+  }
+  .page-title{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1.4rem;}
+  .page-desc{font-family:'IBM Plex Mono',monospace;font-size:0.76rem;color:var(--ink-soft);margin-top:4px;max-width:640px;}
+
+  .card{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:2px;
+    padding:18px 20px;
+    margin-bottom:18px;
+  }
+  .card-title{
+    font-family:'Space Grotesk',sans-serif;
+    font-weight:700;
+    font-size:0.95rem;
+    margin-bottom:12px;
+  }
+
+  .stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;}
+  .stat{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:2px;
+    padding:16px;
+    position:relative;
+  }
+  .stat::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:3px;background:var(--stamp);}
+  .stat-label{font-family:'IBM Plex Mono',monospace;font-size:0.68rem;text-transform:uppercase;color:var(--ink-soft);letter-spacing:0.04em;}
+  .stat-value{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1.5rem;margin-top:4px;}
+  .stat-sub{font-size:0.74rem;color:var(--ink-soft);margin-top:2px;}
+
+  table{width:100%;border-collapse:collapse;font-size:0.83rem;}
+  thead th{
+    text-align:left;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:0.68rem;
+    text-transform:uppercase;
+    letter-spacing:0.03em;
+    color:var(--ink-soft);
+    border-bottom:1px solid var(--line-strong);
+    padding:6px 8px;
+    white-space:nowrap;
+  }
+  tbody td{
+    padding:8px;
+    border-bottom:1px solid var(--line);
+    vertical-align:top;
+  }
+  tbody tr:hover{background:var(--stamp-soft);}
+  .mono{font-family:'IBM Plex Mono',monospace;font-size:0.8rem;}
+  .table-wrap{overflow-x:auto;}
+
+  .pill{
+    display:inline-block;
+    padding:2px 8px;
+    border-radius:10px;
+    font-size:0.7rem;
+    font-family:'IBM Plex Mono',monospace;
+    white-space:nowrap;
+  }
+  .pill.ok{background:var(--stamp-soft);color:var(--stamp);}
+  .pill.warn{background:var(--amber-soft);color:var(--amber);}
+  .pill.bad{background:var(--alert-soft);color:var(--alert);}
+  .pill.neutral{background:var(--line);color:var(--ink-soft);}
+
+  .toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px;}
+  .toolbar select, .toolbar input{
+    padding:7px 10px;
+    border:1px solid var(--line);
+    border-radius:2px;
+    background:var(--card);
+    font-size:0.82rem;
+    font-family:'Inter',sans-serif;
+  }
+  .toolbar .spacer{flex:1;}
+
+  .empty{padding:24px;text-align:center;color:var(--ink-soft);font-size:0.85rem;}
+  .loading{padding:24px;text-align:center;color:var(--ink-soft);font-family:'IBM Plex Mono',monospace;font-size:0.8rem;}
+
+  .toast-wrap{position:fixed;top:18px;right:18px;z-index:999;display:flex;flex-direction:column;gap:8px;max-width:340px;}
+  .toast{
+    padding:11px 14px;
+    border-radius:2px;
+    font-size:0.83rem;
+    border:1px solid var(--line-strong);
+    background:var(--ink);
+    color:var(--paper);
+    box-shadow:0 3px 10px rgba(0,0,0,0.15);
+  }
+  .toast.err{background:var(--alert);border-color:var(--alert);}
+  .toast.ok{background:var(--stamp);border-color:var(--stamp);}
+
+  .modal-backdrop{
+    position:fixed;inset:0;background:rgba(28,27,23,0.5);
+    display:flex;align-items:center;justify-content:center;
+    z-index:998;padding:20px;
+  }
+  .modal{
+    background:var(--card);border:1px solid var(--line-strong);border-radius:2px;
+    padding:22px;max-width:420px;width:100%;
+  }
+  .modal h3{font-family:'Space Grotesk',sans-serif;font-size:1.05rem;margin-bottom:14px;}
+  .modal .btn-row{justify-content:flex-end;margin-top:18px;}
+
+  .checkbox-cell{width:28px;}
+  .superadmin-tag{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:0.62rem;
+    background:var(--amber-soft);
+    color:var(--amber);
+    padding:1px 6px;
+    border-radius:8px;
+    margin-left:6px;
+  }
+  .note-text{font-size:0.78rem;color:var(--ink-soft);margin-bottom:10px;}
+  .divider{border:none;border-top:1px solid var(--line);margin:16px 0;}
+
+  @media (max-width:820px){
+    .shell{flex-direction:column;}
+    .sidebar{position:relative;height:auto;width:100%;padding:14px 0;}
+    .main{padding:20px 16px 60px;}
+  }
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════ LOGIN ══════════════════════ -->
+<div id="loginScreen">
+  <div class="login-card">
+    <div class="wordmark">Baya<span>Cash</span></div>
+    <div class="login-sub">ADMIN CONSOLE</div>
+
+    <div class="login-error" id="loginError"></div>
+
+    <div id="loginFormJwt">
+      <div class="field">
+        <label>Username</label>
+        <input type="text" id="loginUsername" autocomplete="username" />
+      </div>
+      <div class="field">
+        <label>Password</label>
+        <input type="password" id="loginPassword" autocomplete="current-password" />
+      </div>
+      <button class="btn" style="width:100%" id="loginSubmitBtn">Log in</button>
+      <div class="login-toggle" id="showMasterToken">Use master token instead</div>
+      <div class="login-toggle" id="showForgotPassword">Forgot password?</div>
+    </div>
+
+    <div id="loginFormMaster" style="display:none;">
+      <div class="field">
+        <label>X-Admin-Token (master token)</label>
+        <input type="password" id="masterTokenInput" autocomplete="off" placeholder="ADMIN_SECRET_TOKEN" />
+      </div>
+      <button class="btn" style="width:100%" id="masterSubmitBtn">Continue</button>
+      <div class="login-toggle" id="showJwtLogin">Use admin username/password instead</div>
+    </div>
+
+    <!-- ── Forgot password: step 1, request a code ── -->
+    <div id="loginFormForgotRequest" style="display:none;">
+      <div class="field">
+        <label>Admin username</label>
+        <input type="text" id="forgotUsername" autocomplete="username" />
+      </div>
+      <button class="btn" style="width:100%" id="forgotRequestBtn">Send reset code</button>
+      <div class="login-toggle" id="showJwtLoginFromForgot">Back to log in</div>
+    </div>
+
+    <!-- ── Forgot password: step 2, enter code + new password ── -->
+    <div id="loginFormForgotReset" style="display:none;">
+      <div class="login-sub" id="forgotResetSub" style="text-align:left; margin-bottom:16px;"></div>
+      <div class="field">
+        <label>6-digit code</label>
+        <input type="text" id="forgotCode" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="000000" />
+      </div>
+      <div class="field">
+        <label>New password</label>
+        <input type="password" id="forgotNewPassword" autocomplete="new-password" minlength="8" maxlength="72" />
+      </div>
+      <button class="btn" style="width:100%" id="forgotResetBtn">Reset password</button>
+      <div class="login-toggle" id="forgotResendBtn">Didn't get a code? Send again</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════ APP ══════════════════════ -->
+<div id="app">
+  <div class="shell">
+    <div class="sidebar">
+      <div class="wordmark">Baya<span>Cash</span></div>
+      <div class="who" id="whoLine">—</div>
+
+      <div class="nav-group-label">Overview</div>
+      <div class="nav-item" data-view="overview">Metrics</div>
+      <div class="nav-item" data-view="riskDashboard">Risk dashboard</div>
+
+      <div class="nav-group-label">Ledger</div>
+      <div class="nav-item" data-view="transactions">Transactions</div>
+      <div class="nav-item" data-view="creators">Creators</div>
+
+      <div class="nav-group-label">Queues</div>
+      <div class="nav-item" data-view="disputes">Disputes <span class="nav-badge" id="badgeDisputes" style="display:none;"></span></div>
+      <div class="nav-item" data-view="refunds">Refunds</div>
+      <div class="nav-item" data-view="referrals">Referrals</div>
+      <div class="nav-item" data-view="kyc">KYC review <span class="nav-badge" id="badgeKyc" style="display:none;"></span></div>
+      <div class="nav-item" data-view="messageReports">Message reports <span class="nav-badge" id="badgeMessageReports" style="display:none;"></span></div>
+      <div class="nav-item" data-view="fraud">Fraud attempts</div>
+      <div class="nav-item" data-view="payoutRetries">Payout retries</div>
+      <div class="nav-item" data-view="withdrawalsAtRisk">Withdrawals at risk <span class="nav-badge" id="badgeSla" style="display:none;"></span></div>
+
+      <div class="nav-group-label">Crypto</div>
+      <div class="nav-item" data-view="cryptoTreasury">Treasury</div>
+      <div class="nav-item" data-view="cryptoPayouts">Pending payouts</div>
+
+      <div class="nav-group-label">Audit</div>
+      <div class="nav-item" data-view="otpActivity">Payout OTP activity</div>
+      <div class="nav-item" data-view="auditLog">Admin audit log</div>
+
+      <div class="nav-group-label">System</div>
+      <div class="nav-item" data-view="admins">Admin accounts</div>
+      <div class="nav-item" data-view="apiKeys">API keys</div>
+      <div class="nav-item" data-view="ops">Ops sweeps</div>
+
+      <div class="logout-row">
+        <button class="btn secondary" id="logoutBtn">Log out</button>
+      </div>
+    </div>
+
+    <div class="main" id="main">
+      <!-- view content injected here -->
+    </div>
+  </div>
+</div>
+
+<div class="toast-wrap" id="toastWrap"></div>
+
+<script>
+'use strict';
+
+// ═══════════════════════════ STATE & AUTH ═══════════════════════════
+
+const state = {
+  token: null,        // per-admin JWT
+  masterToken: null,   // legacy X-Admin-Token
+  role: null,          // 'admin' | 'superadmin'
+  username: null,
+  view: 'overview',
+};
+
+const SESSION_KEY = 'bayacash_admin_session';
+
+function saveSession() {
+  try {
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify({
+      token: state.token, masterToken: state.masterToken, role: state.role, username: state.username,
+    }));
+  } catch (e) { /* sessionStorage unavailable — session just won't survive a refresh */ }
+}
+
+function loadSession() {
+  try {
+    const raw = sessionStorage.getItem(SESSION_KEY);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw);
+    Object.assign(state, parsed);
+    return !!(state.token || state.masterToken);
+  } catch (e) { return false; }
+}
+
+function clearSession() {
+  state.token = null; state.masterToken = null; state.role = null; state.username = null;
+  try { sessionStorage.removeItem(SESSION_KEY); } catch (e) {}
+}
+
+// ═══════════════════════════ API HELPER ═══════════════════════════
+
+async function api(path, opts = {}) {
+  const headers = Object.assign({ 'Content-Type': 'application/json' }, opts.headers || {});
+  if (state.token) headers['Authorization'] = 'Bearer ' + state.token;
+  else if (state.masterToken) headers['X-Admin-Token'] = state.masterToken;
+
+  let res, data;
+  try {
+    res = await fetch('/api/admin' + path, {
+      method: opts.method || 'GET',
+      headers,
+      body: opts.body ? JSON.stringify(opts.body) : undefined,
+    });
+  } catch (netErr) {
+    throw new Error('Network error — could not reach the server.');
+  }
+
+  try { data = await res.json(); } catch (e) { data = null; }
+
+  if (res.status === 401 || res.status === 403) {
+    if (data && data.message && /not configured/i.test(data.message)) {
+      throw new Error(data.message);
+    }
+    toast('Session expired or unauthorized — please log in again.', 'err');
+    clearSession();
+    showLogin();
+    throw new Error((data && data.message) || 'Unauthorized');
+  }
+
+  if (!res.ok || (data && data.success === false)) {
+    throw new Error((data && data.message) || `Request failed (${res.status})`);
+  }
+  return data;
+}
+
+// ═══════════════════════════ TOAST ═══════════════════════════
+
+function toast(msg, type = 'ok') {
+  const wrap = document.getElementById('toastWrap');
+  const el = document.createElement('div');
+  el.className = 'toast ' + (type === 'err' ? 'err' : 'ok');
+  el.textContent = msg;
+  wrap.appendChild(el);
+  setTimeout(() => el.remove(), 5000);
+}
+
+// ═══════════════════════════ FORMAT HELPERS ═══════════════════════════
+
+function money(v, cur) {
+  if (v === undefined || v === null || v === '') return '—';
+  const n = Number(v);
+  if (Number.isNaN(n)) return String(v);
+  return n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + (cur ? ' ' + cur : '');
+}
+function dt(v) {
+  if (!v) return '—';
+  const d = new Date(v);
+  if (Number.isNaN(d.getTime())) return String(v);
+  return d.toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+function esc(s) {
+  if (s === undefined || s === null) return '';
+  return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+}
+function pill(text, kind) {
+  return `<span class="pill ${kind}">${esc(text)}</span>`;
+}
+function statusPill(status) {
+  const s = String(status || '').toLowerCase();
+  if (['success','won','approved','verified','succeeded','active','resolved'].includes(s)) return pill(status, 'ok');
+  if (['pending','under_review','needs_response','flagged'].includes(s)) return pill(status, 'warn');
+  if (['failed','lost','blocked','disputed','rejected','inactive'].includes(s)) return pill(status, 'bad');
+  return pill(status, 'neutral');
+}
+
+function escapeAttr(s){ return esc(s).replace(/`/g,'&#96;'); }
+
+// Summarizes a creator's Dojah automated-check result for the KYC review
+// table — see routes/payouts.js POST /kyc/submit and services/providers/
+// dojah.js. kycCheckMethod stays 'manual' unless an automated check
+// actually ran and recorded a result (db.js recordDojahCheck()), so a
+// pending row can only show 'dojah_lookup'/'dojah_document' here if Dojah
+// was genuinely consulted — a lookup that auto-verified or auto-rejected
+// never reaches this table at all, since it leaves 'pending' immediately.
+function dojahCheckSummary(k) {
+  if (k.kycCheckMethod === 'dojah_lookup') {
+    if (k.kycDojahOutcome === 'valid') {
+      // The only way a 'valid' lookup is still pending is a name mismatch
+      // (routes/payouts.js never auto-approves without a name match) —
+      // nameMatch itself isn't persisted, but this is the one case it
+      // can occur in, so it's safe to say so here.
+      return { label: 'ID valid — name mismatch', kind: 'warn', detail: k.kycDojahOfficialName ? `On file: ${k.kycDojahOfficialName}` : null };
+    }
+    if (k.kycDojahOutcome === 'transient_error') {
+      return { label: 'Dojah error — retry', kind: 'warn', detail: k.kycDojahErrorMessage };
+    }
+    if (k.kycDojahOutcome) {
+      return { label: `Lookup: ${k.kycDojahOutcome}`, kind: 'neutral', detail: k.kycDojahErrorMessage };
+    }
+    return { label: 'Lookup ran — no result', kind: 'neutral', detail: null };
+  }
+  if (k.kycCheckMethod === 'dojah_document') {
+    if (k.kycDojahOutcome === 'document_passed_dojah_checks') {
+      return { label: 'Document passed', kind: 'ok', detail: k.kycDojahDocumentName || null };
+    }
+    if (k.kycDojahOutcome === 'document_failed_dojah_checks') {
+      return { label: 'Document failed', kind: 'bad', detail: k.kycDojahDocumentName || null };
+    }
+    return { label: `Document error`, kind: 'warn', detail: k.kycDojahErrorMessage || k.kycDojahOutcome };
+  }
+  if (k.kycCheckMethod === 'dojah_widget') return null; // dojahWidgetSummary() covers this path
+  return { label: 'No automated check', kind: 'neutral', detail: null };
+}
+
+// Summarizes the ADDITIONAL liveness + selfie/ID face-match result — see
+// schema_dojah_liveness_migration.sql and services/providers/dojah.js
+// runBiometricCheck(). Independent of (and shown alongside) whichever
+// primary check dojahCheckSummary() above reports: this only ran if the
+// creator submitted a selfie together with an ID photo, regardless of
+// kycCheckMethod, so it's checked separately rather than folded into that
+// function's method-based branches.
+function dojahBiometricSummary(k) {
+  if (!k.kycDojahBiometricCheckedAt) return null;
+
+  const livenessOk = k.kycDojahLivenessOutcome === 'liveness_passed';
+  const matchOk     = k.kycDojahSelfieMatchOutcome === 'selfie_matched_id';
+
+  const parts = [];
+  parts.push(livenessOk ? 'Live person' : `Liveness: ${k.kycDojahLivenessOutcome || 'unknown'}`);
+  parts.push(matchOk
+    ? `Face match${k.kycDojahSelfieMatchConfidence != null ? ` (${Math.round(k.kycDojahSelfieMatchConfidence)}%)` : ''}`
+    : `Face: ${k.kycDojahSelfieMatchOutcome || 'unknown'}`);
+  if (k.kycDojahSelfieNameMatch === false) parts.push('name mismatch on ID');
+
+  return {
+    label: livenessOk && matchOk ? 'Biometric check passed' : 'Biometric check — review',
+    kind:  livenessOk && matchOk ? 'ok' : 'warn',
+    detail: parts.join(' \u00b7 '),
+  };
+}
+
+// Summarizes the eKYC WIDGET path — see schema_dojah_widget_kyc_migration.sql
+// and applyWidgetKycResult() in routes/payouts.js. Independent of both
+// functions above: a creator who used the widget has kycCheckMethod ===
+// 'dojah_widget' and never touches kycDojahOutcome/kycCheckMethod at all
+// (those two functions only apply to the lookup/document-analysis form
+// path). A pending row only shows up here if the widget's own Completed
+// bar wasn't fully met (idCheckPassed + selfieCheckPassed + name match) —
+// same reasoning as dojahCheckSummary() above: a fully clean result never
+// reaches this table, it auto-verifies immediately.
+function dojahWidgetSummary(k) {
+  if (k.kycCheckMethod !== 'dojah_widget' || !k.kycWidgetStatus) return null;
+
+  const parts = [];
+  if (k.kycWidgetDocumentCountry) parts.push(k.kycWidgetDocumentCountry);
+  if (k.kycWidgetDocumentType) parts.push(k.kycWidgetDocumentType);
+  parts.push(k.kycWidgetIdCheckPassed === true ? 'Document OK' : `Document: ${k.kycWidgetIdCheckPassed === false ? 'failed' : 'unknown'}`);
+  parts.push(k.kycWidgetSelfieCheckPassed === true ? 'Liveness/face OK' : `Liveness/face: ${k.kycWidgetSelfieCheckPassed === false ? 'failed' : 'unknown'}`);
+  if (k.kycWidgetNameMatch === false) {
+    parts.push(k.kycWidgetExtractedName ? `name mismatch (on ID: ${k.kycWidgetExtractedName})` : 'name mismatch');
+  }
+
+  const allGood = k.kycWidgetIdCheckPassed === true && k.kycWidgetSelfieCheckPassed === true && k.kycWidgetNameMatch === true;
+
+  return {
+    label: `Widget: ${k.kycWidgetStatus}`,
+    kind: k.kycWidgetStatus === 'Failed' ? 'bad' : (allGood ? 'ok' : 'warn'),
+    detail: parts.join(' \u00b7 '),
+  };
+}
+
+// ═══════════════════════════ MODAL ═══════════════════════════
+
+function openModal(html) {
+  const backdrop = document.createElement('div');
+  backdrop.className = 'modal-backdrop';
+  backdrop.id = 'activeModal';
+  backdrop.innerHTML = `<div class="modal">${html}</div>`;
+  backdrop.addEventListener('click', (e) => { if (e.target === backdrop) closeModal(); });
+  document.body.appendChild(backdrop);
+  return backdrop;
+}
+function closeModal() {
+  const m = document.getElementById('activeModal');
+  if (m) m.remove();
+}
+
+// Opens a modal showing the ID photo(s) + selfie for a creator who used the
+// eKYC widget — see routes/admin.js GET /kyc/:username/widget-images. Fetches
+// fresh links every time it's opened (never cached/stored client-side
+// either) since Dojah's own links expire ~1hr after being issued.
+async function viewWidgetImages(username) {
+  openModal(`<h3>ID &amp; selfie — @${esc(username)}</h3><div class="loading">Loading…</div>`);
+  try {
+    const data = await api(`/kyc/${encodeURIComponent(username)}/widget-images`);
+    const modal = document.querySelector('#activeModal .modal');
+    if (!modal) return; // closed before the fetch resolved
+    modal.innerHTML = `
+      <h3>ID &amp; selfie — @${esc(username)}</h3>
+      <div class="stat-sub" style="margin-bottom:10px;">
+        ${esc(data.documentType || 'Document')}${data.documentCountry ? ` &middot; ${esc(data.documentCountry)}` : ''}
+        ${data.officialFullName ? ` &middot; On ID: ${esc(data.officialFullName)}` : ''}
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        ${data.idImageUrl ? `<img src="${escapeAttr(data.idImageUrl)}" alt="ID front" style="max-width:260px;border-radius:8px;" />` : ''}
+        ${data.idBackImageUrl ? `<img src="${escapeAttr(data.idBackImageUrl)}" alt="ID back" style="max-width:260px;border-radius:8px;" />` : ''}
+        ${data.selfieImageUrl ? `<img src="${escapeAttr(data.selfieImageUrl)}" alt="Selfie" style="max-width:260px;border-radius:8px;" />` : ''}
+      </div>
+      <div class="stat-sub" style="margin-top:10px;">${esc(data.expiresNote || '')}</div>
+      <div class="modal-actions"><button class="btn ghost" onclick="closeModal()">Close</button></div>
+    `;
+  } catch (err) {
+    const modal = document.querySelector('#activeModal .modal');
+    if (modal) modal.innerHTML = `<h3>ID &amp; selfie — @${esc(username)}</h3><div class="empty">${esc(err.message)}</div><div class="modal-actions"><button class="btn ghost" onclick="closeModal()">Close</button></div>`;
+  }
+}
+
+function confirmAction({ title, body, confirmLabel = 'Confirm', danger = false, fields = [] }) {
+  return new Promise((resolve) => {
+    const fieldsHtml = fields.map(f => `
+      <div class="field">
+        <label>${esc(f.label)}</label>
+        ${f.type === 'textarea'
+          ? `<textarea id="mf_${f.name}" rows="3">${esc(f.value || '')}</textarea>`
+          : `<input type="${f.type || 'text'}" id="mf_${f.name}" value="${escapeAttr(f.value || '')}" />`}
+      </div>`).join('');
+
+    const modal = openModal(`
+      <h3>${esc(title)}</h3>
+      <div class="note-text">${body || ''}</div>
+      ${fieldsHtml}
+      <div class="btn-row">
+        <button class="btn secondary" id="modalCancel">Cancel</button>
+        <button class="btn ${danger ? 'danger' : ''}" id="modalConfirm">${esc(confirmLabel)}</button>
+      </div>
+    `);
+    modal.querySelector('#modalCancel').addEventListener('click', () => { closeModal(); resolve(null); });
+    modal.querySelector('#modalConfirm').addEventListener('click', () => {
+      const values = {};
+      fields.forEach(f => { values[f.name] = document.getElementById('mf_' + f.name).value; });
+      closeModal();
+      resolve(values);
+    });
+  });
+}
+
+// ═══════════════════════════ LOGIN FLOW ═══════════════════════════
+
+document.getElementById('showMasterToken').addEventListener('click', () => {
+  document.getElementById('loginFormJwt').style.display = 'none';
+  document.getElementById('loginFormMaster').style.display = 'block';
+  document.getElementById('loginError').style.display = 'none';
+});
+document.getElementById('showJwtLogin').addEventListener('click', () => {
+  document.getElementById('loginFormMaster').style.display = 'none';
+  document.getElementById('loginFormJwt').style.display = 'block';
+  document.getElementById('loginError').style.display = 'none';
+});
+
+// ── Forgot password (admin self-serve, POST /api/admin/auth/forgot-password
+// + /auth/reset-password) ───────────────────────────────────────────────────
+let forgotUsernamePending = null;
+
+function showOnlyLoginPanel(id) {
+  ['loginFormJwt', 'loginFormMaster', 'loginFormForgotRequest', 'loginFormForgotReset'].forEach(pid => {
+    document.getElementById(pid).style.display = pid === id ? 'block' : 'none';
+  });
+  document.getElementById('loginError').style.display = 'none';
+}
+
+document.getElementById('showForgotPassword').addEventListener('click', () => {
+  showOnlyLoginPanel('loginFormForgotRequest');
+});
+document.getElementById('showJwtLoginFromForgot').addEventListener('click', () => {
+  showOnlyLoginPanel('loginFormJwt');
+});
+
+async function requestAdminResetCode(username) {
+  const res = await fetch('/api/admin/auth/forgot-password', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username }),
+  });
+  let data;
+  try { data = await res.json(); } catch (e) { data = {}; }
+  return { ok: res.ok, data };
+}
+
+document.getElementById('forgotRequestBtn').addEventListener('click', async () => {
+  const username = document.getElementById('forgotUsername').value.trim();
+  if (!username) { showLoginError('Enter your admin username.'); return; }
+  const btn = document.getElementById('forgotRequestBtn');
+  btn.disabled = true; btn.textContent = 'Sending…';
+  try {
+    await requestAdminResetCode(username);
+    // The API always returns a generic 200 regardless of whether the
+    // username exists or has an email on file, so the UI always advances
+    // to step 2 the same way — see routes/admin.js's own comment on why.
+    forgotUsernamePending = username;
+    document.getElementById('forgotResetSub').textContent =
+      `If @${username} exists and has an email on file, a 6-digit code was just sent to it. It expires shortly.`;
+    document.getElementById('forgotCode').value = '';
+    document.getElementById('forgotNewPassword').value = '';
+    showOnlyLoginPanel('loginFormForgotReset');
+    document.getElementById('forgotCode').focus();
+  } catch (err) {
+    showLoginError('Could not reach the server. Check your connection and try again.');
+  } finally {
+    btn.disabled = false; btn.textContent = 'Send reset code';
+  }
+});
+
+document.getElementById('forgotResendBtn').addEventListener('click', async () => {
+  if (!forgotUsernamePending) { showOnlyLoginPanel('loginFormForgotRequest'); return; }
+  const btn = document.getElementById('forgotResendBtn');
+  const original = btn.textContent;
+  btn.textContent = 'Sending…';
+  try {
+    await requestAdminResetCode(forgotUsernamePending);
+    showLoginError('A new code was sent, if that account is registered and has an email on file.');
+    document.getElementById('loginError').style.display = 'block';
+  } catch (err) {
+    showLoginError('Could not reach the server. Try again in a moment.');
+  } finally {
+    btn.textContent = original;
+  }
+});
+
+document.getElementById('forgotResetBtn').addEventListener('click', async () => {
+  const code = document.getElementById('forgotCode').value.trim();
+  const newPassword = document.getElementById('forgotNewPassword').value;
+  if (!/^\d{6}$/.test(code)) { showLoginError('Enter the 6-digit code.'); return; }
+  if (newPassword.length < 8) { showLoginError('New password must be at least 8 characters.'); return; }
+  const btn = document.getElementById('forgotResetBtn');
+  btn.disabled = true; btn.textContent = 'Resetting…';
+  try {
+    const res = await fetch('/api/admin/auth/reset-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: forgotUsernamePending, code, newPassword }),
+    });
+    let data;
+    try { data = await res.json(); } catch (e) { data = {}; }
+    if (!res.ok || !data.success) {
+      showLoginError((data && data.message) || 'That code is invalid or expired.');
+      return;
+    }
+    forgotUsernamePending = null;
+    showOnlyLoginPanel('loginFormJwt');
+    document.getElementById('loginUsername').value = document.getElementById('forgotUsername').value;
+    showLoginError('Password reset — log in with your new password.');
+    document.getElementById('loginError').style.display = 'block';
+  } catch (err) {
+    showLoginError('Could not reach the server. Check your connection and try again.');
+  } finally {
+    btn.disabled = false; btn.textContent = 'Reset password';
+  }
+});
+
+function showLoginError(msg) {
+  const el = document.getElementById('loginError');
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+
+document.getElementById('loginSubmitBtn').addEventListener('click', async () => {
+  const username = document.getElementById('loginUsername').value.trim();
+  const password = document.getElementById('loginPassword').value;
+  if (!username || !password) { showLoginError('Username and password are required.'); return; }
+  const btn = document.getElementById('loginSubmitBtn');
+  btn.disabled = true; btn.textContent = 'Logging in…';
+  try {
+    const res = await fetch('/api/admin/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password }),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error(data.message || 'Login failed.');
+    state.token = data.token;
+    state.masterToken = null;
+    state.role = data.admin.role;
+    state.username = data.admin.username;
+    saveSession();
+    enterApp();
+  } catch (err) {
+    showLoginError(err.message);
+  } finally {
+    btn.disabled = false; btn.textContent = 'Log in';
+  }
+});
+
+document.getElementById('masterSubmitBtn').addEventListener('click', async () => {
+  const token = document.getElementById('masterTokenInput').value.trim();
+  if (!token) { showLoginError('Enter the master token.'); return; }
+  const btn = document.getElementById('masterSubmitBtn');
+  btn.disabled = true; btn.textContent = 'Checking…';
+  try {
+    const res = await fetch('/api/admin/metrics', { headers: { 'X-Admin-Token': token } });
+    const data = await res.json();
+    if (res.status === 401 || res.status === 403 || !data.success) {
+      throw new Error(data.message || 'Invalid master token.');
+    }
+    state.masterToken = token;
+    state.token = null;
+    state.role = 'superadmin';
+    state.username = 'master-token';
+    saveSession();
+    enterApp();
+  } catch (err) {
+    showLoginError(err.message);
+  } finally {
+    btn.disabled = false; btn.textContent = 'Continue';
+  }
+});
+
+[document.getElementById('loginPassword')].forEach(el => {
+  el.addEventListener('keydown', (e) => { if (e.key === 'Enter') document.getElementById('loginSubmitBtn').click(); });
+});
+document.getElementById('masterTokenInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') document.getElementById('masterSubmitBtn').click();
+});
+
+document.getElementById('logoutBtn').addEventListener('click', () => {
+  clearSession();
+  showLogin();
+});
+
+function showLogin() {
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('loginScreen').style.display = 'flex';
+}
+
+function enterApp() {
+  document.getElementById('loginScreen').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+  document.getElementById('whoLine').innerHTML =
+    `@${esc(state.username)}` + (state.role === 'superadmin' ? '<span class="superadmin-tag">SUPERADMIN</span>' : '');
+  applyRoleVisibility();
+  navigate(state.view || 'overview');
+  refreshBadges();
+}
+
+function applyRoleVisibility() {
+  const superadminOnly = ['admins'];
+  document.querySelectorAll('.nav-item').forEach(item => {
+    if (superadminOnly.includes(item.dataset.view) && state.role !== 'superadmin') {
+      item.style.display = 'none';
+    } else {
+      item.style.display = '';
+    }
+  });
+}
+
+// Try to resume a session on load
+if (loadSession()) {
+  enterApp();
+}
+
+// ═══════════════════════════ NAV ═══════════════════════════
+
+document.querySelectorAll('.nav-item').forEach(item => {
+  item.addEventListener('click', () => navigate(item.dataset.view));
+});
+
+const VIEW_RENDERERS = {}; // populated below
+
+function navigate(view) {
+  state.view = view;
+  document.querySelectorAll('.nav-item').forEach(i => i.classList.toggle('active', i.dataset.view === view));
+  const main = document.getElementById('main');
+  main.innerHTML = '<div class="loading">Loading…</div>';
+  const renderer = VIEW_RENDERERS[view];
+  if (renderer) {
+    renderer(main).catch(err => {
+      main.innerHTML = `<div class="page-head"><div><div class="page-title">Error</div></div></div><div class="card">${esc(err.message)}</div>`;
+    });
+  } else {
+    main.innerHTML = '<div class="empty">Not found.</div>';
+  }
+}
+
+async function refreshBadges() {
+  try {
+    const [disputes, kyc, sla, msgReports] = await Promise.all([
+      api('/disputes?status=open&limit=1').catch(() => null),
+      api('/kyc/pending?limit=1').catch(() => null),
+      api('/withdrawals/at-risk?withinHours=6').catch(() => null),
+      api('/message-reports?status=open&limit=1').catch(() => null),
+    ]);
+    setBadge('badgeDisputes', disputes ? disputes.count : 0);
+    setBadge('badgeKyc', kyc ? kyc.count : 0);
+    setBadge('badgeSla', sla ? sla.count : 0);
+    setBadge('badgeMessageReports', msgReports ? msgReports.count : 0);
+  } catch (e) { /* non-fatal */ }
+}
+function setBadge(id, count) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  if (count > 0) { el.style.display = 'inline-block'; el.textContent = count > 99 ? '99+' : count; }
+  else el.style.display = 'none';
+}
+
+function pageHead(title, desc) {
+  return `<div class="page-head"><div><div class="page-title">${esc(title)}</div>${desc ? `<div class="page-desc">${esc(desc)}</div>` : ''}</div></div>`;
+}
+
+// ═══════════════════════════ OVERVIEW ═══════════════════════════
+
+VIEW_RENDERERS.overview = async (main) => {
+  const { metrics } = await api('/metrics');
+  const s = metrics.summary, f = metrics.funnel;
+
+  let html = pageHead('Platform metrics', 'Real-time — compiled from the live transaction ledger, no caching.');
+  html += `<div class="stat-grid">
+    <div class="stat"><div class="stat-label">Total fan spend</div><div class="stat-value">${money(s.totalFanSpend)}</div></div>
+    <div class="stat"><div class="stat-label">Platform revenue (12%)</div><div class="stat-value">${money(s.platformRevenue)}</div></div>
+    <div class="stat"><div class="stat-label">Creator payouts</div><div class="stat-value">${money(s.totalCreatorPayouts)}</div></div>
+    <div class="stat"><div class="stat-label">Network fees passed</div><div class="stat-value">${money(s.networkFeesPassed)}</div></div>
+    <div class="stat"><div class="stat-label">Withdrawn</div><div class="stat-value">${money(s.totalWithdrawn)}</div><div class="stat-sub">${s.withdrawalCount} withdrawals</div></div>
+    <div class="stat"><div class="stat-label">Conversion rate</div><div class="stat-value">${f.conversionRate}</div><div class="stat-sub">${f.successfulPayments} success / ${f.failedPayments} failed / ${f.pendingPayments} pending</div></div>
+  </div>`;
+
+  html += `<div class="card"><div class="card-title">Regional breakdown</div><div class="table-wrap"><table><thead><tr>
+    <th>Region</th><th>Volume</th><th>Tx count</th></tr></thead><tbody>`;
+  for (const [region, data] of Object.entries(metrics.regionalBreakdown)) {
+    html += `<tr><td>${esc(region)}</td><td class="mono">${money(data.processedVolume)}</td><td class="mono">${data.transactionCount}</td></tr>`;
+  }
+  html += `</tbody></table></div></div>`;
+
+  html += `<div class="card"><div class="card-title">Provider breakdown</div><div class="table-wrap"><table><thead><tr>
+    <th>Provider</th><th>Volume</th><th>Tx count</th><th>Network fees collected</th></tr></thead><tbody>`;
+  for (const [provider, data] of Object.entries(metrics.providerBreakdown)) {
+    html += `<tr><td>${esc(provider)}</td><td class="mono">${money(data.volume)}</td><td class="mono">${data.count}</td><td class="mono">${money(data.networkFeesCollected)}</td></tr>`;
+  }
+  html += `</tbody></table></div></div>`;
+
+  const cryptoCoins = Object.keys(metrics.regionalBreakdown.CRYPTO.coinBreakdown || {});
+  if (cryptoCoins.length) {
+    html += `<div class="card"><div class="card-title">Crypto — per-coin breakdown</div><div class="table-wrap"><table><thead><tr>
+      <th>Coin</th><th>Total received</th><th>Platform fees</th><th>Creator earned</th><th>Tip count</th></tr></thead><tbody>`;
+    for (const coin of cryptoCoins) {
+      const c = metrics.regionalBreakdown.CRYPTO.coinBreakdown[coin];
+      html += `<tr><td>${esc(coin.toUpperCase())}</td><td class="mono">${c.totalReceived}</td><td class="mono">${c.platformFees}</td><td class="mono">${c.creatorEarned}</td><td class="mono">${c.tipCount}</td></tr>`;
+    }
+    html += `</tbody></table></div></div>`;
+  }
+
+  html += `<div class="page-desc">Compiled at ${dt(metrics.compiledAt)}</div>`;
+  main.innerHTML = html;
+};
+
+// ═══════════════════════════ RISK DASHBOARD ═══════════════════════════
+
+VIEW_RENDERERS.riskDashboard = async (main) => {
+  const { creators } = await api('/risk-dashboard?limit=200');
+  let html = pageHead('Risk dashboard', 'Creators with at least one risk signal — declined tips, disputes, refunds, or unverified KYC. Detection only, nothing here blocks an account.');
+  if (!creators.length) {
+    html += `<div class="card"><div class="empty">No flagged creators right now.</div></div>`;
+  } else {
+    html += `<div class="card"><div class="table-wrap"><table><thead><tr>
+      <th>Creator</th><th>KYC status</th><th>Signals</th><th>Balance</th></tr></thead><tbody>`;
+    for (const c of creators) {
+      const signals = (c.signals || c.riskSignals || []);
+      html += `<tr>
+        <td class="mono">@${esc(c.username)}</td>
+        <td>${statusPill(c.kycStatus)}</td>
+        <td>${Array.isArray(signals) ? signals.map(s => pill(typeof s === 'string' ? s : JSON.stringify(s), 'warn')).join(' ') : esc(JSON.stringify(signals))}</td>
+        <td class="mono">${money(c.balance)}</td>
+      </tr>`;
+    }
+    html += `</tbody></table></div></div>`;
+  }
+  main.innerHTML = html;
+};
+
+// ═══════════════════════════ TRANSACTIONS ═══════════════════════════
+
+VIEW_RENDERERS.transactions = async (main) => {
+  let html = pageHead('Transactions', 'Full ledger — tips and withdrawals. Filters apply client-side against the most recent 100 (adjustable).');
+  html += `<div class="toolbar">
+    <select id="txStatus"><option value="">All statuses</option><option>success</option><option>pending</option><option>failed</option><option>disputed</option></select>
+    <select id="txType"><option value="">All types</option><option value="tip">tip</option><option value="withdrawal">withdrawal</option></select>
+    <select id="txProvider"><option value="">All providers</option><option>stripe</option><option>paystack</option><option>pawapay</option><option>mercadopago</option><option>xendit</option><option>nowpayments</option></select>
+    <input type="number" id="txLimit" value="100" min="1" max="1000" style="width:90px" title="Limit" />
+    <button class="btn small" id="txApply">Apply</button>
+    <div class="spacer"></div>
+    <button class="btn small secondary" id="txBulkRefund" disabled>Bulk refund (0)</button>
+  </div>
+  <div class="card" id="txTableCard"><div class="loading">Loading…</div></div>`;
+  main.innerHTML = html;
+
+  async function load() {
+    const status = document.getElementById('txStatus').value;
+    const type = document.getElementById('txType').value;
+    const provider = document.getElementById('txProvider').value;
+    const limit = document.getElementById('txLimit').value;
+    const qs = new URLSearchParams();
+    if (status) qs.set('status', status);
+    if (type) qs.set('type', type);
+    if (provider) qs.set('provider', provider);
+    if (limit) qs.set('limit', limit);
+    const card = document.getElementById('txTableCard');
+    card.innerHTML = '<div class="loading">Loading…</div>';
+    const { transactions } = await api('/transactions?' + qs.toString());
+    if (!transactions.length) { card.innerHTML = '<div class="empty">No transactions match.</div>'; updateBulkRefundBtn(); return; }
+    let t = `<div class="table-wrap"><table><thead><tr>
+      <th class="checkbox-cell"><input type="checkbox" id="txSelectAll" /></th>
+      <th>ID</th><th>Type</th><th>Status</th><th>Creator</th><th>Amount</th><th>Provider</th><th>Date</th><th></th>
+      </tr></thead><tbody>`;
+    for (const tx of transactions) {
+      const amount = tx.type === 'withdrawal' ? tx.withdrawAmount : (tx.totalCharged || tx.tipAmount);
+      const refundable = tx.type === 'tip' && tx.status === 'success';
+      t += `<tr>
+        <td class="checkbox-cell">${refundable ? `<input type="checkbox" class="tx-check" value="${escapeAttr(tx.transactionId)}" />` : ''}</td>
+        <td class="mono">${esc(tx.transactionId)}</td>
+        <td>${esc(tx.type)}</td>
+        <td>${statusPill(tx.status)}</td>
+        <td class="mono">@${esc(tx.creator || '—')}</td>
+        <td class="mono">${money(amount, tx.currency)}</td>
+        <td>${esc(tx.provider || '—')}</td>
+        <td class="mono">${dt(tx.timestamp)}</td>
+        <td>${refundable ? `<button class="btn ghost refund-btn" data-id="${escapeAttr(tx.transactionId)}">Refund</button>` : ''}</td>
+      </tr>`;
+    }
+    t += `</tbody></table></div>`;
+    card.innerHTML = t;
+
+    const selectAll = document.getElementById('txSelectAll');
+    if (selectAll) {
+      selectAll.addEventListener('change', (e) => {
+        card.querySelectorAll('.tx-check').forEach(cb => cb.checked = e.target.checked);
+        updateBulkRefundBtn();
+      });
+    }
+    card.querySelectorAll('.tx-check').forEach(cb => cb.addEventListener('change', updateBulkRefundBtn));
+
+    card.querySelectorAll('.refund-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const id = btn.dataset.id;
+        const vals = await confirmAction({
+          title: `Refund ${id}`,
+          body: 'This reverses the provider charge and debits the creator. This cannot be undone from here.',
+          confirmLabel: 'Issue refund',
+          danger: true,
+          fields: [{ name: 'reason', label: 'Reason (optional)', type: 'textarea' }],
+        });
+        if (vals === null) return;
+        try {
+          await api(`/transactions/${encodeURIComponent(id)}/refund`, { method: 'POST', body: { reason: vals.reason || undefined } });
+          toast('Refund issued.');
+          load();
+        } catch (err) { toast(err.message, 'err'); }
+      });
+    });
+    updateBulkRefundBtn();
+  }
+
+  function updateBulkRefundBtn() {
+    const n = document.querySelectorAll('.tx-check:checked').length;
+    const btn = document.getElementById('txBulkRefund');
+    btn.textContent = `Bulk refund (${n})`;
+    btn.disabled = n === 0;
+  }
+
+  document.getElementById('txBulkRefund').addEventListener('click', async () => {
+    const transactionIds = [...document.querySelectorAll('.tx-check:checked')].map(cb => cb.value);
+    const vals = await confirmAction({
+      title: `Refund ${transactionIds.length} transactions`,
+      body: 'This reverses each provider charge and debits the corresponding creator. Processed one at a time — a single request handles at most 100. This cannot be undone from here.',
+      confirmLabel: 'Issue refunds',
+      danger: true,
+      fields: [{ name: 'reason', label: 'Reason (optional, applied to all)', type: 'textarea' }],
+    });
+    if (vals === null) return;
+    try {
+      const res = await api('/refunds/bulk', { method: 'POST', body: { transactionIds, reason: vals.reason || undefined } });
+      const ok = res.results.filter(r => r.success).length;
+      toast(`${ok}/${res.results.length} refunds issued.`);
+      load();
+    } catch (err) { toast(err.message, 'err'); }
+  });
+
+  document.getElementById('txApply').addEventListener('click', load);
+  load();
+};
+
+// ═══════════════════════════ CREATORS ═══════════════════════════
+
+VIEW_RENDERERS.creators = async (main) => {
+  let html = pageHead('Creators', 'All creator accounts and balances.');
+  html += `<div class="toolbar"><input type="text" id="creatorSearch" placeholder="Filter by username…" style="min-width:220px" /><div class="spacer"></div></div>`;
+  html += `<div class="card" id="creatorsCard"><div class="loading">Loading…</div></div>`;
+  main.innerHTML = html;
+
+  const { creators } = await api('/creators');
+  function render(filter) {
+    const rows = filter ? creators.filter(c => c.username.toLowerCase().includes(filter.toLowerCase())) : creators;
+    const card = document.getElementById('creatorsCard');
+    if (!rows.length) { card.innerHTML = '<div class="empty">No matching creators.</div>'; return; }
+    let t = `<div class="table-wrap"><table><thead><tr>
+      <th>Username</th><th>Country</th><th>Balance</th><th>KYC</th><th>Joined</th></tr></thead><tbody>`;
+    for (const c of rows) {
+      t += `<tr>
+        <td class="mono">@${esc(c.username)}</td>
+        <td>${esc(c.country || '—')}</td>
+        <td class="mono">${money(c.balance)}</td>
+        <td>${statusPill(c.kycStatus)}</td>
+        <td class="mono">${dt(c.createdAt || c.joinedAt)}</td>
+      </tr>`;
+    }
+    t += `</tbody></table></div>`;
+    card.innerHTML = t;
+  }
+  render('');
+  document.getElementById('creatorSearch').addEventListener('input', (e) => render(e.target.value));
+};
+
+// ═══════════════════════════ DISPUTES ═══════════════════════════
+
+const DISPUTE_STATUSES = ['needs_response', 'under_review', 'won', 'lost'];
+
+VIEW_RENDERERS.disputes = async (main) => {
+  let html = pageHead('Disputes / chargebacks', 'Amount-at-risk queue. Marking a dispute "won" does not move money — use Restore separately.');
+  html += `<div class="toolbar">
+    <select id="dsStatus"><option value="">Open (default)</option><option value="all">All</option>
+      <option value="needs_response">needs_response</option><option value="under_review">under_review</option>
+      <option value="won">won</option><option value="lost">lost</option></select>
+    <button class="btn small" id="dsApply">Apply</button>
+    <div class="spacer"></div>
+    <button class="btn small secondary" id="dsBulkResolve" disabled>Bulk resolve (0)</button>
+  </div>
+  <div class="card" id="dsCard"><div class="loading">Loading…</div></div>`;
+  main.innerHTML = html;
+
+  let current = [];
+  async function load() {
+    const status = document.getElementById('dsStatus').value;
+    const qs = status ? `?status=${status}` : '';
+    const card = document.getElementById('dsCard');
+    card.innerHTML = '<div class="loading">Loading…</div>';
+    const data = await api('/disputes' + qs);
+    current = data.disputes;
+    if (!current.length) {
+      card.innerHTML = `<div class="empty">No disputes in this view.</div>`;
+      updateBulkBtn();
+      return;
+    }
+    let t = `<div class="note-text">Amount at risk: <strong class="mono">${money(data.amountAtRisk)}</strong></div>`;
+    t += `<div class="table-wrap"><table><thead><tr>
+      <th class="checkbox-cell"><input type="checkbox" id="dsSelectAll" /></th>
+      <th>ID</th><th>Tx</th><th>Creator</th><th>Provider</th><th>Amount at risk</th><th>Status</th><th>Deadline</th><th>Actions</th>
+      </tr></thead><tbody>`;
+    for (const d of current) {
+      t += `<tr>
+        <td class="checkbox-cell"><input type="checkbox" class="ds-check" value="${escapeAttr(d.id)}" /></td>
+        <td class="mono">${esc(d.id)}</td>
+        <td class="mono">${esc(d.transactionId)}</td>
+        <td class="mono">@${esc(d.creator || '—')}</td>
+        <td>${esc(d.provider || '—')}</td>
+        <td class="mono">${money(d.amountAtRisk)}</td>
+        <td>${statusPill(d.status)}</td>
+        <td class="mono">${dt(d.deadline || d.respondBy)}</td>
+        <td>
+          <button class="btn ghost ds-resolve" data-id="${escapeAttr(d.id)}">Resolve</button>
+          ${d.status === 'won' && !d.restored ? `<button class="btn ghost ds-restore" data-id="${escapeAttr(d.id)}">Restore</button>` : ''}
+        </td>
+      </tr>`;
+    }
+    t += `</tbody></table></div>`;
+    card.innerHTML = t;
+
+    document.getElementById('dsSelectAll').addEventListener('change', (e) => {
+      card.querySelectorAll('.ds-check').forEach(cb => cb.checked = e.target.checked);
+      updateBulkBtn();
+    });
+    card.querySelectorAll('.ds-check').forEach(cb => cb.addEventListener('change', updateBulkBtn));
+
+    card.querySelectorAll('.ds-resolve').forEach(btn => btn.addEventListener('click', async () => {
+      const id = btn.dataset.id;
+      const vals = await resolveDisputeModal();
+      if (!vals) return;
+      try {
+        await api(`/disputes/${encodeURIComponent(id)}/resolve`, { method: 'POST', body: vals });
+        toast('Dispute updated.');
+        load(); refreshBadges();
+      } catch (err) { toast(err.message, 'err'); }
+    }));
+    card.querySelectorAll('.ds-restore').forEach(btn => btn.addEventListener('click', async () => {
+      const id = btn.dataset.id;
+      const vals = await confirmAction({ title: `Restore dispute ${id}`, body: 'Credits the creator\'s balance back for the amount at risk. Only works once.', confirmLabel: 'Restore', danger: true });
+      if (vals === null) return;
+      try {
+        const res = await api(`/disputes/${encodeURIComponent(id)}/restore`, { method: 'POST' });
+        toast(`Restored ${money(res.amountRestored)} to creator.`);
+        load();
+      } catch (err) { toast(err.message, 'err'); }
+    }));
+  }
+
+  function updateBulkBtn() {
+    const n = document.querySelectorAll('.ds-check:checked').length;
+    const btn = document.getElementById('dsBulkResolve');
+    btn.textContent = `Bulk resolve (${n})`;
+    btn.disabled = n === 0;
+  }
+
+  function resolveDisputeModal() {
+    return new Promise((resolve) => {
+      const modal = openModal(`
+        <h3>Resolve dispute</h3>
+        <div class="field"><label>New status</label>
+          <select id="mf_status">${DISPUTE_STATUSES.map(s => `<option value="${s}">${s}</option>`).join('')}</select>
+        </div>
+        <div class="field"><label>Note (optional)</label><textarea id="mf_note" rows="3"></textarea></div>
+        <div class="btn-row">
+          <button class="btn secondary" id="modalCancel">Cancel</button>
+          <button class="btn" id="modalConfirm">Update</button>
+        </div>`);
+      modal.querySelector('#modalCancel').addEventListener('click', () => { closeModal(); resolve(null); });
+      modal.querySelector('#modalConfirm').addEventListener('click', () => {
+        const status = document.getElementById('mf_status').value;
+        const note = document.getElementById('mf_note').value;
+        closeModal();
+        resolve({ status, note: note || undefined });
+      });
+    });
+  }
+
+  document.getElementById('dsBulkResolve').addEventListener('click', async () => {
+    const ids = [...document.querySelectorAll('.ds-check:checked')].map(cb => cb.value);
+    const vals = await resolveDisputeModal();
+    if (!vals) return;
+    try {
+      const res = await api('/disputes/bulk-resolve', { method: 'POST', body: { ids, status: vals.status, note: vals.note } });
+      const ok = res.results.filter(r => r.success).length;
+      toast(`${ok}/${res.results.length} disputes updated.`);
+      load(); refreshBadges();
+    } catch (err) { toast(err.message, 'err'); }
+  });
+
+  document.getElementById('dsApply').addEventListener('click', load);
+  load();
+};
+
+// ═══════════════════════════ REFUNDS ═══════════════════════════
+
+VIEW_RENDERERS.refunds = async (main) => {
+  let html = pageHead('Refunds', 'Admin-issued fan-tip refunds — separate from the dispute/chargeback queue.');
+  html += `<div class="toolbar">
+    <select id="rfStatus"><option value="pending">pending</option><option value="succeeded">succeeded</option><option value="failed">failed</option><option value="all">all</option></select>
+    <button class="btn small" id="rfApply">Apply</button>
+    <div class="spacer"></div>
+  </div>
+  <div class="card" id="rfCard"><div class="loading">Loading…</div></div>`;
+  main.innerHTML = html;
+
+  async function load() {
+    const status = document.getElementById('rfStatus').value;
+    const card = document.getElementById('rfCard');
+    card.innerHTML = '<div class="loading">Loading…</div>';
+    const { refunds } = await api(`/refunds?status=${status}`);
+    if (!refunds.length) { card.innerHTML = '<div class="empty">No refunds in this view.</div>'; return; }
+    let t = `<div class="table-wrap"><table><thead><tr>
+      <th>ID</th><th>Tx</th><th>Creator</th><th>Amount</th><th>Status</th><th>Reason</th><th>Date</th></tr></thead><tbody>`;
+    for (const r of refunds) {
+      t += `<tr>
+        <td class="mono">${esc(r.id)}</td>
+        <td class="mono">${esc(r.transactionId)}</td>
+        <td class="mono">@${esc(r.creator || '—')}</td>
+        <td class="mono">${money(r.amount)}</td>
+        <td>${statusPill(r.status)}</td>
+        <td>${esc(r.reason || '—')}</td>
+        <td class="mono">${dt(r.createdAt || r.timestamp)}</td>
+      </tr>`;
+    }
+    t += `</tbody></table></div>`;
+    card.innerHTML = t;
+  }
+  document.getElementById('rfApply').addEventListener('click', load);
+  load();
+};
+
+// ═══════════════════════════ REFERRALS ═══════════════════════════
+
+VIEW_RENDERERS.referrals = async (main) => {
+  let html = pageHead('Referrals', 'Creator referral signups and reward payouts. Rewards are granted automatically by a background sweep once the referred creator completes their first withdrawal — see services/referrals.js.');
+  html += `<div class="stat-grid" id="refStats"></div>
+  <div class="toolbar">
+    <select id="refStatus"><option value="all">all</option><option value="pending">pending</option><option value="rewarded">rewarded</option></select>
+    <button class="btn small" id="refApply">Apply</button>
+    <div class="spacer"></div>
+  </div>
+  <div class="card" id="refCard"><div class="loading">Loading…</div></div>`;
+  main.innerHTML = html;
+
+  async function load() {
+    const status = document.getElementById('refStatus').value;
+    const card = document.getElementById('refCard');
+    card.innerHTML = '<div class="loading">Loading…</div>';
+    const { referrals, stats } = await api(`/referrals?status=${status}`);
+
+    document.getElementById('refStats').innerHTML = `
+      <div class="stat"><div class="stat-label">Total referrals</div><div class="stat-value">${stats.total}</div></div>
+      <div class="stat"><div class="stat-label">Rewarded</div><div class="stat-value">${stats.rewarded}</div></div>
+      <div class="stat"><div class="stat-label">Pending</div><div class="stat-value">${stats.pending}</div></div>`;
+
+    if (!referrals.length) { card.innerHTML = '<div class="empty">No referrals in this view.</div>'; return; }
+    let t = `<div class="table-wrap"><table><thead><tr>
+      <th>Referrer</th><th>Referred</th><th>Status</th><th>Eligible?</th><th>Signed up</th><th>Rewarded</th></tr></thead><tbody>`;
+    for (const r of referrals) {
+      const eligible = r.has_qualifying_payout
+        ? '<span class="pill ok">yes</span>'
+        : '<span class="pill neutral">not yet</span>';
+      t += `<tr>
+        <td class="mono">@${esc(r.referrer_username)}</td>
+        <td class="mono">@${esc(r.referred_username)}</td>
+        <td>${statusPill(r.status)}</td>
+        <td>${eligible}</td>
+        <td class="mono">${dt(r.created_at)}</td>
+        <td class="mono">${dt(r.rewarded_at)}</td>
+      </tr>`;
+    }
+    t += `</tbody></table></div>`;
+    card.innerHTML = t;
+  }
+  document.getElementById('refApply').addEventListener('click', load);
+  load();
+};
+
+// ═══════════════════════════ KYC ═══════════════════════════
+
+VIEW_RENDERERS.kyc = async (main) => {
+  let html = pageHead('KYC review', 'Creators awaiting identity-verification review before their first payout.');
+  html += `<div class="toolbar"><div class="spacer"></div>
+    <button class="btn small secondary" id="kycBulkApprove" disabled>Bulk approve (0)</button>
+    <button class="btn small danger" id="kycBulkReject" disabled>Bulk reject (0)</button>
+  </div>
+  <div class="card" id="kycCard"><div class="loading">Loading…</div></div>`;
+  main.innerHTML = html;
+
+  async function load() {
+    const card = document.getElementById('kycCard');
+    card.innerHTML = '<div class="loading">Loading…</div>';
+    const { pending } = await api('/kyc/pending');
+    if (!pending.length) { card.innerHTML = '<div class="empty">No pending KYC submissions.</div>'; updateBulkBtns(); return; }
+    let t = `<div class="table-wrap"><table><thead><tr>
+      <th class="checkbox-cell"><input type="checkbox" id="kycSelectAll" /></th>
+      <th>Username</th><th>Email</th><th>Country</th><th>Automated check</th><th>Submitted</th><th>Actions</th></tr></thead><tbody>`;
+    for (const k of pending) {
+      const dc = dojahCheckSummary(k);
+      const bc = dojahBiometricSummary(k);
+      const wc = dojahWidgetSummary(k);
+      t += `<tr>
+        <td class="checkbox-cell"><input type="checkbox" class="kyc-check" value="${escapeAttr(k.username)}" /></td>
+        <td class="mono">@${esc(k.username)}</td>
+        <td>${esc(k.email || '—')}</td>
+        <td>${esc(k.country || '—')}</td>
+        <td>${dc ? `${pill(dc.label, dc.kind)}${dc.detail ? `<div class="stat-sub">${esc(dc.detail)}</div>` : ''}` : ''}${bc ? `<div style="margin-top:6px;">${pill(bc.label, bc.kind)}<div class="stat-sub">${esc(bc.detail)}</div></div>` : ''}${wc ? `<div style="margin-top:6px;">${pill(wc.label, wc.kind)}<div class="stat-sub">${esc(wc.detail)}</div> <button class="btn ghost small view-widget-images" data-u="${escapeAttr(k.username)}" style="margin-top:4px;">View ID/Selfie</button></div>` : ''}</td>
+        <td class="mono">${dt(k.submittedAt || k.createdAt)}</td>
+        <td>
+          <button class="btn ghost kyc-approve" data-u="${escapeAttr(k.username)}">Approve</button>
+          <button class="btn ghost kyc-reject" data-u="${escapeAttr(k.username)}" style="color:var(--alert)">Reject</button>
+          <button class="btn ghost small kyc-recheck" data-u="${escapeAttr(k.username)}" title="Re-run the automated Dojah government-ID lookup">Recheck Dojah</button>
+        </td>
+      </tr>`;
+    }
+    t += `</tbody></table></div>`;
+    card.innerHTML = t;
+
+    document.getElementById('kycSelectAll').addEventListener('change', (e) => {
+      card.querySelectorAll('.kyc-check').forEach(cb => cb.checked = e.target.checked);
+      updateBulkBtns();
+    });
+    card.querySelectorAll('.kyc-check').forEach(cb => cb.addEventListener('change', updateBulkBtns));
+
+    card.querySelectorAll('.kyc-approve').forEach(btn => btn.addEventListener('click', () => reviewOne(btn.dataset.u, true)));
+    card.querySelectorAll('.kyc-reject').forEach(btn => btn.addEventListener('click', () => reviewOne(btn.dataset.u, false)));
+    card.querySelectorAll('.view-widget-images').forEach(btn => btn.addEventListener('click', () => viewWidgetImages(btn.dataset.u)));
+    card.querySelectorAll('.kyc-recheck').forEach(btn => btn.addEventListener('click', () => recheckDojah(btn.dataset.u)));
+  }
+
+  async function recheckDojah(username) {
+    try {
+      const res = await api(`/kyc/${encodeURIComponent(username)}/recheck-dojah`, { method: 'POST' });
+      toast(`@${username}: ${res.decision || 'recheck complete'}.`);
+      load(); refreshBadges();
+    } catch (err) { toast(err.message, 'err'); }
+  }
+
+  async function reviewOne(username, approve) {
+    const vals = await confirmAction({
+      title: `${approve ? 'Approve' : 'Reject'} @${username}`,
+      confirmLabel: approve ? 'Approve' : 'Reject',
+      danger: !approve,
+      fields: [{ name: 'note', label: 'Note (optional)', type: 'textarea' }],
+    });
+    if (vals === null) return;
+    try {
+      await api(`/kyc/${encodeURIComponent(username)}/review`, { method: 'POST', body: { approve, note: vals.note || undefined } });
+      toast(`@${username} ${approve ? 'approved' : 'rejected'}.`);
+      load(); refreshBadges();
+    } catch (err) { toast(err.message, 'err'); }
+  }
+
+  function updateBulkBtns() {
+    const n = document.querySelectorAll('.kyc-check:checked').length;
+    document.getElementById('kycBulkApprove').textContent = `Bulk approve (${n})`;
+    document.getElementById('kycBulkApprove').disabled = n === 0;
+    document.getElementById('kycBulkReject').textContent = `Bulk reject (${n})`;
+    document.getElementById('kycBulkReject').disabled = n === 0;
+  }
+
+  async function bulkReview(approve) {
+    const usernames = [...document.querySelectorAll('.kyc-check:checked')].map(cb => cb.value);
+    const vals = await confirmAction({
+      title: `${approve ? 'Approve' : 'Reject'} ${usernames.length} creators`,
+      confirmLabel: approve ? 'Approve all' : 'Reject all',
+      danger: !approve,
+      fields: [{ name: 'note', label: 'Note (optional)', type: 'textarea' }],
+    });
+    if (vals === null) return;
+    try {
+      const res = await api('/kyc/bulk-review', { method: 'POST', body: { usernames, approve, note: vals.note || undefined } });
+      const ok = res.results.filter(r => r.success).length;
+      toast(`${ok}/${res.results.length} processed.`);
+      load(); refreshBadges();
+    } catch (err) { toast(err.message, 'err'); }
+  }
+  document.getElementById('kycBulkApprove').addEventListener('click', () => bulkReview(true));
+  document.getElementById('kycBulkReject').addEventListener('click', () => bulkReview(false));
+
+  load();
+};
+
+// ═══════════════════════════ MESSAGE REPORTS ═══════════════════════════
+
+VIEW_RENDERERS.messageReports = async (main) => {
+  let html = pageHead('Message reports', 'Creator/fan messaging abuse reports. Resolving a report closes the record — it does not block or unblock the conversation (that\'s a separate action the reporting party takes themselves).');
+  html += `<div class="toolbar">
+    <select id="mrStatus"><option value="open">open</option><option value="resolved">resolved</option><option value="all">all</option></select>
+    <button class="btn small" id="mrApply">Apply</button>
+    <div class="spacer"></div>
+  </div>
+  <div class="card" id="mrCard"><div class="loading">Loading…</div></div>`;
+  main.innerHTML = html;
+
+  async function load() {
+    const status = document.getElementById('mrStatus').value;
+    const card = document.getElementById('mrCard');
+    card.innerHTML = '<div class="loading">Loading…</div>';
+    const { reports } = await api(`/message-reports?status=${status}`);
+    if (!reports.length) { card.innerHTML = '<div class="empty">No message reports in this view.</div>'; return; }
+    let t = `<div class="table-wrap"><table><thead><tr>
+      <th>Creator</th><th>Fan</th><th>Reported by</th><th>Reason</th><th>Status</th><th>Filed</th><th>Resolved</th><th>Actions</th></tr></thead><tbody>`;
+    for (const r of reports) {
+      t += `<tr>
+        <td class="mono">@${esc(r.creatorUsername || '—')}</td>
+        <td>${esc(r.fanDisplayName || '—')}</td>
+        <td>${esc(r.reportedBy)}</td>
+        <td>${esc(r.reason || '—')}</td>
+        <td>${statusPill(r.status)}</td>
+        <td class="mono">${dt(r.createdAt)}</td>
+        <td class="mono">${r.resolvedAt ? dt(r.resolvedAt) : '—'}${r.resolutionNote ? `<div class="stat-sub">${esc(r.resolutionNote)}</div>` : ''}</td>
+        <td>${r.status === 'open' ? `<button class="btn ghost mr-resolve" data-id="${escapeAttr(r.id)}">Resolve</button>` : ''}</td>
+      </tr>`;
+    }
+    t += `</tbody></table></div>`;
+    card.innerHTML = t;
+
+    card.querySelectorAll('.mr-resolve').forEach(btn => btn.addEventListener('click', async () => {
+      const id = btn.dataset.id;
+      const vals = await confirmAction({
+        title: 'Resolve message report',
+        body: 'This closes the report. It does not block the conversation or take any other action.',
+        confirmLabel: 'Resolve',
+        fields: [{ name: 'note', label: 'Note (optional)', type: 'textarea' }],
+      });
+      if (vals === null) return;
+      try {
+        await api(`/message-reports/${encodeURIComponent(id)}/resolve`, { method: 'POST', body: { note: vals.note || undefined } });
+        toast('Report resolved.');
+        load(); refreshBadges();
+      } catch (err) { toast(err.message, 'err'); }
+    }));
+  }
+  document.getElementById('mrApply').addEventListener('click', load);
+  load();
+};
+
+// ═══════════════════════════ FRAUD ═══════════════════════════
+
+VIEW_RENDERERS.fraud = async (main) => {
+  let html = pageHead('Fraud attempts', 'Velocity/fraud-check log — blocked and flagged tips never became real transactions, so this is the only place they\'re visible.');
+  html += `<div class="toolbar">
+    <select id="frOutcome"><option value="">Flagged + blocked (default)</option><option value="flagged">flagged</option><option value="blocked">blocked</option><option value="allowed">allowed</option><option value="all">all</option></select>
+    <button class="btn small" id="frApply">Apply</button><div class="spacer"></div>
+  </div>
+  <div class="card" id="frCard"><div class="loading">Loading…</div></div>`;
+  main.innerHTML = html;
+
+  async function load() {
+    const outcome = document.getElementById('frOutcome').value;
+    const qs = outcome ? `?outcome=${outcome}` : '';
+    const card = document.getElementById('frCard');
+    card.innerHTML = '<div class="loading">Loading…</div>';
+    const { attempts } = await api('/fraud/attempts' + qs);
+    if (!attempts.length) { card.innerHTML = '<div class="empty">No attempts in this view.</div>'; return; }
+    let t = `<div class="table-wrap"><table><thead><tr>
+      <th>Outcome</th><th>Reason</th><th>IP</th><th>Creator</th><th>Amount</th><th>Date</th></tr></thead><tbody>`;
+    for (const a of attempts) {
+      t += `<tr>
+        <td>${statusPill(a.outcome)}</td>
+        <td>${esc(a.reason || '—')}</td>
+        <td class="mono">${esc(a.ip || '—')}</td>
+        <td class="mono">@${esc(a.creator || '—')}</td>
+        <td class="mono">${money(a.amount, a.currency)}</td>
+        <td class="mono">${dt(a.timestamp || a.createdAt)}</td>
+      </tr>`;
+    }
+    t += `</tbody></table></div>`;
+    card.innerHTML = t;
+  }
+  document.getElementById('frApply').addEventListener('click', load);
+  load();
+};
+
+// ═══════════════════════════ PAYOUT RETRIES ═══════════════════════════
+
+VIEW_RENDERERS.payoutRetries = async (main) => {
+  let html = pageHead('Payout retry queue', 'Disbursements waiting on backoff for their next attempt. Rows disappear on success or once exhausted (dead-letter alert already sent).');
+  html += `<div class="card" id="prCard"><div class="loading">Loading…</div></div>`;
+  main.innerHTML = html;
+  const { retries } = await api('/payout-retries');
+  const card = document.getElementById('prCard');
+  if (!retries.length) { card.innerHTML = '<div class="empty">Nothing currently retrying.</div>'; return; }
+  let t = `<div class="table-wrap"><table><thead><tr>
+    <th>Tx</th><th>Creator</th><th>Amount</th><th>Provider</th><th>Attempts</th><th>Next attempt</th><th>Last error</th></tr></thead><tbody>`;
+  for (const r of retries) {
+    t += `<tr>
+      <td class="mono">${esc(r.transactionId)}</td>
+      <td class="mono">@${esc(r.creator || '—')}</td>
+      <td class="mono">${money(r.amount)}</td>
+      <td>${esc(r.provider || '—')}</td>
+      <td class="mono">${r.attempts != null ? r.attempts : '—'}</td>
+      <td class="mono">${dt(r.nextAttemptAt)}</td>
+      <td>${esc(r.lastError || '—')}</td>
+    </tr>`;
+  }
+  t += `</tbody></table></div>`;
+  card.innerHTML = t;
+};
+
+// ═══════════════════════════ WITHDRAWALS AT RISK ═══════════════════════════
+
+VIEW_RENDERERS.withdrawalsAtRisk = async (main) => {
+  let html = pageHead('Withdrawals at risk', 'Pending withdrawals approaching or past the 48h processing SLA.');
+  html += `<div class="toolbar"><label class="mono" style="font-size:0.8rem;">Within
+    <input type="number" id="waHours" value="6" min="0.5" step="0.5" style="width:70px" /> hours</label>
+    <button class="btn small" id="waApply">Apply</button><div class="spacer"></div></div>
+  <div class="card" id="waCard"><div class="loading">Loading…</div></div>`;
+  main.innerHTML = html;
+
+  async function load() {
+    const hours = document.getElementById('waHours').value || 6;
+    const card = document.getElementById('waCard');
+    card.innerHTML = '<div class="loading">Loading…</div>';
+    const data = await api(`/withdrawals/at-risk?withinHours=${hours}`);
+    if (!data.withdrawals.length) { card.innerHTML = '<div class="empty">Nothing at risk right now.</div>'; return; }
+    let t = `<div class="note-text">${data.breached} already past deadline, ${data.count} total flagged.</div>`;
+    t += `<div class="table-wrap"><table><thead><tr>
+      <th>Tx</th><th>Creator</th><th>Amount</th><th>Deadline</th><th>Hours remaining</th></tr></thead><tbody>`;
+    for (const w of data.withdrawals) {
+      t += `<tr>
+        <td class="mono">${esc(w.transactionId)}</td>
+        <td class="mono">@${esc(w.creator || '—')}</td>
+        <td class="mono">${money(w.withdrawAmount)}</td>
+        <td class="mono">${dt(w.slaDeadline)}</td>
+        <td>${w.hoursRemaining < 0 ? pill(w.hoursRemaining + 'h (breached)', 'bad') : pill(w.hoursRemaining + 'h', 'warn')}</td>
+      </tr>`;
+    }
+    t += `</tbody></table></div>`;
+    card.innerHTML = t;
+  }
+  document.getElementById('waApply').addEventListener('click', load);
+  load();
+};
+
+// ═══════════════════════════ CRYPTO TREASURY ═══════════════════════════
+
+VIEW_RENDERERS.cryptoTreasury = async (main) => {
+  let html = pageHead('Crypto treasury', 'BayaCash\u2019s own 12% platform share of crypto tips. Has zero relationship to creator balances.');
+  html += `<div class="card" id="ctCard"><div class="loading">Loading…</div></div>`;
+  main.innerHTML = html;
+
+  async function load() {
+    const card = document.getElementById('ctCard');
+    card.innerHTML = '<div class="loading">Loading…</div>';
+    const { coins } = await api('/crypto/treasury');
+    if (!coins.length) { card.innerHTML = '<div class="empty">No crypto tips received yet.</div>'; return; }
+    let t = `<div class="table-wrap"><table><thead><tr>
+      <th>Coin</th><th>Available</th><th>Total earned (all-time)</th><th>Updated</th><th></th></tr></thead><tbody>`;
+    for (const c of coins) {
+      t += `<tr>
+        <td class="mono">${esc((c.coin || '').toUpperCase())}</td>
+        <td class="mono">${c.balance}</td>
+        <td class="mono">${c.totalEarned}</td>
+        <td class="mono">${dt(c.updatedAt)}</td>
+        <td>${state.role === 'superadmin' ? `<button class="btn ghost ct-withdraw" data-coin="${escapeAttr(c.coin)}" data-bal="${escapeAttr(c.balance)}">Withdraw</button>` : ''}</td>
+      </tr>`;
+    }
+    t += `</tbody></table></div>`;
+    card.innerHTML = t;
+
+    card.querySelectorAll('.ct-withdraw').forEach(btn => btn.addEventListener('click', async () => {
+      const coin = btn.dataset.coin;
+      const vals = await confirmAction({
+        title: `Withdraw ${coin.toUpperCase()} treasury`,
+        body: `Available: ${btn.dataset.bal} ${coin.toUpperCase()}. Leave amount blank to withdraw the full balance.`,
+        confirmLabel: 'Withdraw',
+        danger: true,
+        fields: [
+          { name: 'amount', label: 'Amount (optional — defaults to full balance)', type: 'text' },
+          { name: 'walletAddress', label: 'Destination wallet (optional if NOWPAYMENTS_ADMIN_WALLET_* is set)', type: 'text' },
+        ],
+      });
+      if (vals === null) return;
+      try {
+        const res = await api('/crypto/withdraw', { method: 'POST', body: { coin, amount: vals.amount || undefined, walletAddress: vals.walletAddress || undefined } });
+        toast(res.message || 'Withdrawal sent.');
+        load();
+      } catch (err) { toast(err.message, 'err'); }
+    }));
+  }
+  load();
+
+  const balances = await api('/crypto/creator-balances');
+  const main2 = document.getElementById('main');
+  let bhtml = `<div class="card"><div class="card-title">Creator crypto balances</div>`;
+  if (!balances.creators.length) {
+    bhtml += `<div class="empty">No creators hold a crypto balance.</div>`;
+  } else {
+    bhtml += `<div class="table-wrap"><table><thead><tr><th>Creator</th><th>Country</th><th>Balances</th></tr></thead><tbody>`;
+    for (const c of balances.creators) {
+      const bals = Object.entries(c.cryptoBalances || {}).map(([coin, amt]) => `${coin.toUpperCase()}: ${amt}`).join(', ');
+      bhtml += `<tr><td class="mono">@${esc(c.username)}</td><td>${esc(c.country || '—')}</td><td class="mono">${esc(bals)}</td></tr>`;
+    }
+    bhtml += `</tbody></table></div>`;
+  }
+  bhtml += `</div>`;
+  main2.insertAdjacentHTML('beforeend', bhtml);
+};
+
+// ═══════════════════════════ CRYPTO PENDING PAYOUTS ═══════════════════════════
+
+VIEW_RENDERERS.cryptoPayouts = async (main) => {
+  let html = pageHead('Pending crypto payouts', 'Creator withdrawals sitting on NOWPayments 2FA confirmation. Confirm with the code from the account email/authenticator.');
+  html += `<div class="card" id="cpCard"><div class="loading">Loading…</div></div>`;
+  main.innerHTML = html;
+
+  async function load() {
+    const card = document.getElementById('cpCard');
+    card.innerHTML = '<div class="loading">Loading…</div>';
+    const { payouts } = await api('/crypto/payouts/pending');
+    if (!payouts.length) { card.innerHTML = '<div class="empty">Nothing pending verification.</div>'; return; }
+    let t = `<div class="table-wrap"><table><thead><tr>
+      <th>Tx</th><th>Creator</th><th>Coin</th><th>Amount</th><th>Provider ref</th><th>Created</th><th></th></tr></thead><tbody>`;
+    for (const p of payouts) {
+      t += `<tr>
+        <td class="mono">${esc(p.transactionId)}</td>
+        <td class="mono">@${esc(p.creator || '—')}</td>
+        <td>${esc((p.coin || '').toUpperCase())}</td>
+        <td class="mono">${p.amount}</td>
+        <td class="mono">${esc(p.providerRef)}</td>
+        <td class="mono">${dt(p.createdAt)}</td>
+        <td><button class="btn ghost cp-verify" data-tx="${escapeAttr(p.transactionId)}">Verify</button></td>
+      </tr>`;
+    }
+    t += `</tbody></table></div>`;
+    card.innerHTML = t;
+
+    card.querySelectorAll('.cp-verify').forEach(btn => btn.addEventListener('click', async () => {
+      const transactionId = btn.dataset.tx;
+      const vals = await confirmAction({
+        title: `Verify payout ${transactionId}`,
+        confirmLabel: 'Verify',
+        fields: [{ name: 'code', label: '2FA code from NOWPayments', type: 'text' }],
+      });
+      if (vals === null) return;
+      if (!vals.code) { toast('Code is required.', 'err'); return; }
+      try {
+        const res = await api('/crypto/payouts/verify', { method: 'POST', body: { transactionId, code: vals.code } });
+        toast(res.message || 'Verified.');
+        load();
+      } catch (err) { toast(err.message, 'err'); }
+    }));
+  }
+  load();
+};
+
+// ═══════════════════════════ OTP ACTIVITY ═══════════════════════════
+
+VIEW_RENDERERS.otpActivity = async (main) => {
+  let html = pageHead('Payout OTP activity', 'Payout-destination-change confirmation codes — complete history, nothing is ever deleted.');
+  html += `<div class="toolbar"><label class="mono" style="font-size:0.8rem;"><input type="checkbox" id="otpPendingOnly" /> Pending only</label>
+    <button class="btn small" id="otpApply">Apply</button><div class="spacer"></div></div>
+  <div class="card" id="otpCard"><div class="loading">Loading…</div></div>`;
+  main.innerHTML = html;
+
+  async function load() {
+    const pendingOnly = document.getElementById('otpPendingOnly').checked;
+    const card = document.getElementById('otpCard');
+    card.innerHTML = '<div class="loading">Loading…</div>';
+    const { activity } = await api(`/payout-otp-activity?pendingOnly=${pendingOnly}`);
+    if (!activity.length) { card.innerHTML = '<div class="empty">No OTP activity.</div>'; return; }
+    let t = `<div class="table-wrap"><table><thead><tr>
+      <th>Creator</th><th>Requested</th><th>Consumed</th><th>Wrong attempts</th><th>Expires</th></tr></thead><tbody>`;
+    for (const a of activity) {
+      t += `<tr>
+        <td class="mono">@${esc(a.creator || a.username || '—')}</td>
+        <td class="mono">${dt(a.requestedAt || a.createdAt)}</td>
+        <td>${a.consumed ? pill('confirmed', 'ok') : pill('pending', 'warn')}</td>
+        <td class="mono">${a.attempts != null ? a.attempts : (a.wrongAttempts != null ? a.wrongAttempts : '—')}</td>
+        <td class="mono">${dt(a.expiresAt)}</td>
+      </tr>`;
+    }
+    t += `</tbody></table></div>`;
+    card.innerHTML = t;
+  }
+  document.getElementById('otpApply').addEventListener('click', load);
+  load();
+};
+
+// ═══════════════════════════ AUDIT LOG ═══════════════════════════
+
+VIEW_RENDERERS.auditLog = async (main) => {
+  let html = pageHead('Admin audit log', 'Every recorded admin action — actor is self-reported via X-Admin-Actor / the login identity, an accountability convention.');
+  html += `<div class="toolbar"><input type="text" id="alAction" placeholder="Filter by action (e.g. crypto_withdraw)" style="min-width:260px" />
+    <button class="btn small" id="alApply">Apply</button><div class="spacer"></div></div>
+  <div class="card" id="alCard"><div class="loading">Loading…</div></div>`;
+  main.innerHTML = html;
+
+  async function load() {
+    const action = document.getElementById('alAction').value.trim();
+    const qs = action ? `?action=${encodeURIComponent(action)}` : '';
+    const card = document.getElementById('alCard');
+    card.innerHTML = '<div class="loading">Loading…</div>';
+    const { entries } = await api('/audit-log' + qs);
+    if (!entries.length) { card.innerHTML = '<div class="empty">No entries.</div>'; return; }
+    let t = `<div class="table-wrap"><table><thead><tr>
+      <th>Action</th><th>Actor</th><th>Outcome</th><th>Detail</th><th>Date</th></tr></thead><tbody>`;
+    for (const e of entries) {
+      t += `<tr>
+        <td class="mono">${esc(e.action)}</td>
+        <td class="mono">@${esc(e.actor || e.admin || '—')}</td>
+        <td>${statusPill(e.outcome)}</td>
+        <td class="mono" style="max-width:340px;white-space:normal;word-break:break-word;">${esc(typeof e.detail === 'string' ? e.detail : JSON.stringify(e.detail))}</td>
+        <td class="mono">${dt(e.timestamp || e.createdAt)}</td>
+      </tr>`;
+    }
+    t += `</tbody></table></div>`;
+    card.innerHTML = t;
+  }
+  document.getElementById('alApply').addEventListener('click', load);
+  load();
+};
+
+// ═══════════════════════════ ADMIN ACCOUNTS (superadmin) ═══════════════════════════
+
+VIEW_RENDERERS.admins = async (main) => {
+  if (state.role !== 'superadmin') {
+    main.innerHTML = pageHead('Admin accounts') + `<div class="card empty">Superadmin access required.</div>`;
+    return;
+  }
+  let html = pageHead('Admin accounts', 'Account management — superadmin only.');
+  html += `<div class="toolbar"><div class="spacer"></div><button class="btn small" id="adCreate">+ New admin</button></div>
+  <div class="card" id="adCard"><div class="loading">Loading…</div></div>`;
+  main.innerHTML = html;
+
+  async function load() {
+    const card = document.getElementById('adCard');
+    card.innerHTML = '<div class="loading">Loading…</div>';
+    const { admins } = await api('/admins');
+    let t = `<div class="table-wrap"><table><thead><tr>
+      <th>Username</th><th>Role</th><th>Active</th><th>Last login</th><th>Actions</th></tr></thead><tbody>`;
+    for (const a of admins) {
+      t += `<tr>
+        <td class="mono">@${esc(a.username)}</td>
+        <td>${esc(a.role)}</td>
+        <td>${a.active ? pill('active', 'ok') : pill('inactive', 'bad')}</td>
+        <td class="mono">${dt(a.lastLoginAt)}</td>
+        <td>
+          <button class="btn ghost ad-role" data-u="${escapeAttr(a.username)}" data-role="${escapeAttr(a.role)}">Change role</button>
+          ${a.active ? `<button class="btn ghost ad-deactivate" data-u="${escapeAttr(a.username)}" style="color:var(--alert)">Deactivate</button>` : ''}
+        </td>
+      </tr>`;
+    }
+    t += `</tbody></table></div>`;
+    card.innerHTML = t;
+
+    card.querySelectorAll('.ad-role').forEach(btn => btn.addEventListener('click', async () => {
+      const username = btn.dataset.u;
+      const currentRole = btn.dataset.role;
+      const newRole = currentRole === 'superadmin' ? 'admin' : 'superadmin';
+      const vals = await confirmAction({ title: `Change @${username} to ${newRole}`, confirmLabel: 'Confirm', danger: true });
+      if (vals === null) return;
+      try {
+        await api(`/admins/${encodeURIComponent(username)}/role`, { method: 'POST', body: { role: newRole } });
+        toast('Role updated.');
+        load();
+      } catch (err) { toast(err.message, 'err'); }
+    }));
+    card.querySelectorAll('.ad-deactivate').forEach(btn => btn.addEventListener('click', async () => {
+      const username = btn.dataset.u;
+      const vals = await confirmAction({ title: `Deactivate @${username}`, body: 'They will no longer be able to log in.', confirmLabel: 'Deactivate', danger: true });
+      if (vals === null) return;
+      try {
+        await api(`/admins/${encodeURIComponent(username)}/deactivate`, { method: 'POST' });
+        toast('Admin deactivated.');
+        load();
+      } catch (err) { toast(err.message, 'err'); }
+    }));
+  }
+
+  document.getElementById('adCreate').addEventListener('click', async () => {
+    const modal = openModal(`
+      <h3>New admin</h3>
+      <div class="field"><label>Username</label><input type="text" id="mf_username" /></div>
+      <div class="field"><label>Password</label><input type="password" id="mf_password" /></div>
+      <div class="field"><label>Email (optional)</label><input type="text" id="mf_email" /></div>
+      <div class="field"><label>Role</label><select id="mf_role"><option value="admin">admin</option><option value="superadmin">superadmin</option></select></div>
+      <div class="btn-row">
+        <button class="btn secondary" id="modalCancel">Cancel</button>
+        <button class="btn" id="modalConfirm">Create</button>
+      </div>`);
+    modal.querySelector('#modalCancel').addEventListener('click', closeModal);
+    modal.querySelector('#modalConfirm').addEventListener('click', async () => {
+      const username = document.getElementById('mf_username').value.trim();
+      const password = document.getElementById('mf_password').value;
+      const email = document.getElementById('mf_email').value.trim();
+      const role = document.getElementById('mf_role').value;
+      closeModal();
+      try {
+        await api('/admins', { method: 'POST', body: { username, password, email: email || undefined, role } });
+        toast('Admin created.');
+        load();
+      } catch (err) { toast(err.message, 'err'); }
+    });
+  });
+
+  load();
+};
+
+// ═══════════════════════════ API KEYS ═══════════════════════════
+
+const API_KEY_TIERS = ['free', 'standard', 'pro'];
+
+VIEW_RENDERERS.apiKeys = async (main) => {
+  let html = pageHead('API keys', 'Creator-generated keys for the public API (/api/v1). Tiers control requests/minute — see middleware/apiKeyRateLimit.js.');
+  html += `<div class="toolbar">
+    <select id="akStatus"><option value="active">active</option><option value="revoked">revoked</option><option value="all">all</option></select>
+    <button class="btn small" id="akApply">Apply</button>
+    <div class="spacer"></div>
+  </div>
+  <div class="card" id="akCard"><div class="loading">Loading…</div></div>`;
+  main.innerHTML = html;
+
+  async function load() {
+    const status = document.getElementById('akStatus').value;
+    const card = document.getElementById('akCard');
+    card.innerHTML = '<div class="loading">Loading…</div>';
+    const { apiKeys } = await api(`/api-keys?status=${status}`);
+    if (!apiKeys.length) { card.innerHTML = '<div class="empty">No API keys in this view.</div>'; return; }
+    let t = `<div class="table-wrap"><table><thead><tr>
+      <th>Creator</th><th>Label</th><th>Key prefix</th><th>Scopes</th><th>Tier</th><th>Last used</th><th>Created</th><th>Status</th><th>Actions</th></tr></thead><tbody>`;
+    for (const k of apiKeys) {
+      t += `<tr>
+        <td class="mono">@${esc(k.creatorUsername)}</td>
+        <td>${esc(k.label || '—')}</td>
+        <td class="mono">${esc(k.keyPrefix)}</td>
+        <td class="mono">${esc((k.scopes || []).join(', '))}</td>
+        <td>${pill(k.tier, 'neutral')}</td>
+        <td class="mono">${k.lastUsedAt ? dt(k.lastUsedAt) : 'never'}</td>
+        <td class="mono">${dt(k.createdAt)}</td>
+        <td>${k.revokedAt ? pill('revoked', 'bad') : pill('active', 'ok')}</td>
+        <td>${!k.revokedAt ? `<button class="btn ghost ak-tier" data-id="${escapeAttr(k.id)}" data-tier="${escapeAttr(k.tier)}">Change tier</button> <button class="btn ghost ak-revoke" data-id="${escapeAttr(k.id)}" style="color:var(--alert)">Revoke</button>` : ''}</td>
+      </tr>`;
+    }
+    t += `</tbody></table></div>`;
+    card.innerHTML = t;
+
+    card.querySelectorAll('.ak-tier').forEach(btn => btn.addEventListener('click', async () => {
+      const id = btn.dataset.id;
+      const currentTier = btn.dataset.tier;
+      const modal = openModal(`
+        <h3>Change API key tier</h3>
+        <div class="field"><label>Tier</label>
+          <select id="mf_tier">${API_KEY_TIERS.map(t => `<option value="${t}" ${t === currentTier ? 'selected' : ''}>${t}</option>`).join('')}</select>
+        </div>
+        <div class="btn-row">
+          <button class="btn secondary" id="modalCancel">Cancel</button>
+          <button class="btn" id="modalConfirm">Update</button>
+        </div>`);
+      modal.querySelector('#modalCancel').addEventListener('click', closeModal);
+      modal.querySelector('#modalConfirm').addEventListener('click', async () => {
+        const tier = document.getElementById('mf_tier').value;
+        closeModal();
+        try {
+          await api(`/api-keys/${encodeURIComponent(id)}/tier`, { method: 'POST', body: { tier } });
+          toast('Tier updated.');
+          load();
+        } catch (err) { toast(err.message, 'err'); }
+      });
+    }));
+    card.querySelectorAll('.ak-revoke').forEach(btn => btn.addEventListener('click', async () => {
+      const id = btn.dataset.id;
+      const vals = await confirmAction({
+        title: 'Revoke API key',
+        body: 'This immediately stops the key from authenticating any further public-API requests. This cannot be undone from here — the creator would need to generate a new key.',
+        confirmLabel: 'Revoke',
+        danger: true,
+      });
+      if (vals === null) return;
+      try {
+        await api(`/api-keys/${encodeURIComponent(id)}/revoke`, { method: 'POST' });
+        toast('API key revoked.');
+        load();
+      } catch (err) { toast(err.message, 'err'); }
+    }));
+  }
+  document.getElementById('akApply').addEventListener('click', load);
+  load();
+};
+
+// ═══════════════════════════ OPS SWEEPS ═══════════════════════════
+
+VIEW_RENDERERS.ops = async (main) => {
+  let html = pageHead('Ops sweeps', 'Manually trigger sweeps that normally run on a schedule.');
+  html += `<div class="card">
+    <div class="card-title">Hold release sweep</div>
+    <div class="note-text">Releases matured card/mobile-money holds into withdrawable balance. Normally runs every 15 minutes.</div>
+    <button class="btn secondary" id="opsHolds">Run now</button>
+    <div id="opsHoldsResult" class="page-desc" style="margin-top:10px;"></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Reconciliation sweep</div>
+    <div class="note-text">Re-verifies recent tips against each provider's own records. Normally runs hourly. Detection only — never mutates a balance.</div>
+    <div class="field" style="max-width:200px;"><label>Hours back (optional)</label><input type="number" id="opsReconHours" placeholder="default" /></div>
+    <button class="btn secondary" id="opsRecon">Run now</button>
+    <div id="opsReconResult" class="page-desc" style="margin-top:10px;"></div>
+  </div>`;
+  main.innerHTML = html;
+
+  document.getElementById('opsHolds').addEventListener('click', async (e) => {
+    e.target.disabled = true; e.target.textContent = 'Running…';
+    try {
+      const res = await api('/holds/release-sweep', { method: 'POST' });
+      document.getElementById('opsHoldsResult').textContent = JSON.stringify(res);
+      toast('Hold release sweep complete.');
+    } catch (err) { toast(err.message, 'err'); }
+    e.target.disabled = false; e.target.textContent = 'Run now';
+  });
+
+  document.getElementById('opsRecon').addEventListener('click', async (e) => {
+    e.target.disabled = true; e.target.textContent = 'Running…';
+    try {
+      const hoursBack = document.getElementById('opsReconHours').value;
+      const res = await api('/reconciliation/sweep', { method: 'POST', body: hoursBack ? { hoursBack: Number(hoursBack) } : {} });
+      document.getElementById('opsReconResult').textContent = JSON.stringify(res);
+      toast('Reconciliation sweep complete.');
+    } catch (err) { toast(err.message, 'err'); }
+    e.target.disabled = false; e.target.textContent = 'Run now';
+  });
+};
+
+</script>
+</body>
+</html>

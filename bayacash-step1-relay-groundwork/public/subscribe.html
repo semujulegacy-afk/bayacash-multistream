@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#000000">
+<title id="page-title">Monthly support — BayaCash</title>
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+
+html,body{
+  min-height:100%;
+  background:#000;
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  color:#fff;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:24px 16px;
+}
+
+.card{
+  width:100%;
+  max-width:420px;
+  background:#111;
+  border-radius:24px;
+  padding:28px 22px 24px;
+}
+
+.head{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  margin-bottom:22px;
+}
+
+.avatar{
+  width:44px;height:44px;
+  border-radius:50%;
+  background:linear-gradient(135deg,#FF8C42,#FF4E4E);
+  display:flex;align-items:center;justify-content:center;
+  font-size:1.15rem;font-weight:800;color:#fff;
+  flex-shrink:0;
+}
+
+.head h1{
+  font-size:1.02rem;
+  font-weight:700;
+}
+
+.head p{
+  font-size:0.78rem;
+  color:rgba(255,255,255,0.45);
+  margin-top:2px;
+}
+
+.subtitle{
+  font-size:0.85rem;
+  line-height:1.5;
+  color:rgba(255,255,255,0.6);
+  margin-bottom:22px;
+}
+
+.amount-grid{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:8px;
+  margin-bottom:14px;
+}
+
+.amount-btn{
+  background:#1a1a1a;
+  border:1.5px solid transparent;
+  border-radius:12px;
+  padding:12px 6px;
+  color:#fff;
+  font-size:0.88rem;
+  font-weight:700;
+  cursor:pointer;
+}
+
+.amount-btn.selected{
+  border-color:#FF8C42;
+  background:rgba(255,140,66,0.12);
+}
+
+.field{ margin-bottom:14px; }
+
+.field label{
+  display:block;
+  font-size:0.72rem;
+  font-weight:700;
+  letter-spacing:0.04em;
+  text-transform:uppercase;
+  color:rgba(255,255,255,0.4);
+  margin-bottom:6px;
+}
+
+.field input{
+  width:100%;
+  background:#1a1a1a;
+  border:1.5px solid rgba(255,255,255,0.08);
+  border-radius:12px;
+  padding:13px 14px;
+  color:#fff;
+  font-size:0.95rem;
+  outline:none;
+}
+
+.field input:focus{ border-color:#FF8C42; }
+
+.btn-primary{
+  width:100%;
+  background:linear-gradient(135deg,#FF8C42,#FF4E4E);
+  border:none;
+  border-radius:14px;
+  padding:15px;
+  color:#fff;
+  font-size:0.95rem;
+  font-weight:800;
+  cursor:pointer;
+  margin-top:4px;
+}
+
+.btn-primary:disabled{ opacity:0.5; cursor:default; }
+
+.btn-ghost{
+  width:100%;
+  background:transparent;
+  border:1.5px solid rgba(255,255,255,0.12);
+  border-radius:14px;
+  padding:13px;
+  color:rgba(255,255,255,0.75);
+  font-size:0.88rem;
+  font-weight:700;
+  cursor:pointer;
+  margin-top:10px;
+}
+
+.fine-print{
+  font-size:0.72rem;
+  color:rgba(255,255,255,0.35);
+  text-align:center;
+  margin-top:16px;
+  line-height:1.5;
+}
+
+.toast{
+  display:none;
+  margin-top:14px;
+  padding:11px 14px;
+  border-radius:10px;
+  font-size:0.82rem;
+  font-weight:600;
+}
+
+.toast.show{ display:block; }
+.toast.ok{ background:rgba(76,217,100,0.12); color:#4CD964; }
+.toast.err{ background:rgba(255,69,58,0.12); color:#FF453A; }
+
+.status-icon{
+  font-size:2.4rem;
+  text-align:center;
+  margin-bottom:14px;
+}
+
+.status-title{
+  font-size:1.1rem;
+  font-weight:800;
+  text-align:center;
+  margin-bottom:8px;
+}
+
+.status-body{
+  font-size:0.86rem;
+  color:rgba(255,255,255,0.55);
+  text-align:center;
+  line-height:1.55;
+  margin-bottom:20px;
+}
+
+.empty-state{
+  font-size:0.85rem;
+  color:rgba(255,255,255,0.45);
+  text-align:center;
+  padding:20px 0;
+}
+</style>
+</head>
+<body>
+
+<div class="card" id="app">
+  <div class="empty-state">Loading…</div>
+</div>
+
+<script>
+const API = window.location.origin;
+const params = new URLSearchParams(window.location.search);
+const username = params.get('u');
+const status = params.get('status'); // 'success' | 'cancelled' | null
+const subParam = params.get('sub');
+
+const app = document.getElementById('app');
+
+function renderError(message){
+  app.innerHTML = `
+    <div class="status-icon">⚠️</div>
+    <div class="status-title">Something's not right</div>
+    <div class="status-body">${message}</div>
+  `;
+}
+
+function renderSuccess(subscriptionId){
+  document.getElementById('page-title').textContent = "You're in! — BayaCash";
+  app.innerHTML = `
+    <div class="status-icon">🎉</div>
+    <div class="status-title">You're now supporting @${username}</div>
+    <div class="status-body">
+      Your card will be billed automatically every month. Cancel any time — no need to ask anyone, just use the button below.
+    </div>
+    <button class="btn-ghost" id="cancel-btn" type="button">Cancel my subscription</button>
+    <div class="toast" id="cancel-toast"></div>
+    <div class="fine-print">Keep this page bookmarked, or the link from your receipt email, if you want to cancel later.</div>
+  `;
+  document.getElementById('cancel-btn').addEventListener('click', async () => {
+    const btn = document.getElementById('cancel-btn');
+    const toast = document.getElementById('cancel-toast');
+    btn.disabled = true;
+    btn.textContent = 'Cancelling…';
+    try{
+      const res = await fetch(`${API}/api/subscriptions/${encodeURIComponent(subscriptionId)}/cancel`, {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ atPeriodEnd: false }),
+      });
+      const data = await res.json();
+      if(!res.ok || !data.success) throw new Error(data.message || 'Could not cancel.');
+      toast.textContent = data.message || 'Cancelled — you will not be charged again.';
+      toast.className = 'toast show ok';
+      btn.textContent = 'Cancelled';
+    }catch(err){
+      toast.textContent = err.message;
+      toast.className = 'toast show err';
+      btn.disabled = false;
+      btn.textContent = 'Cancel my subscription';
+    }
+  });
+}
+
+function renderCancelledRedirect(){
+  app.innerHTML = `
+    <div class="status-icon">👋</div>
+    <div class="status-title">No worries</div>
+    <div class="status-body">Checkout was cancelled — you haven't been charged, and there's no subscription started.</div>
+    <button class="btn-ghost" id="back-btn" type="button">Try again</button>
+  `;
+  document.getElementById('back-btn').addEventListener('click', () => {
+    window.location.href = `${window.location.pathname}?u=${encodeURIComponent(username)}`;
+  });
+}
+
+// Sensible default monthly presets in the creator's own currency — same
+// "pick a preset or type your own" pattern as checkout.html's tip amounts.
+const PRESET_MULTIPLIERS = [1, 2, 5];
+
+function renderForm(creator){
+  const base = {
+    UGX: 10000, KES: 500, TZS: 10000, NGN: 2000, GHS: 30, ZAR: 100,
+    USD: 5, EUR: 5, BRL: 20, MXN: 100, PHP: 250, IDR: 70000, THB: 150, VND: 100000,
+  }[creator.currency] || 5;
+
+  const presets = PRESET_MULTIPLIERS.map(m => Math.round(base * m));
+
+  app.innerHTML = `
+    <div class="head">
+      <div class="avatar">${(creator.username || '?').slice(0,1).toUpperCase()}</div>
+      <div>
+        <h1>Support @${creator.username} monthly</h1>
+        <p>Billed automatically every month · cancel any time</p>
+      </div>
+    </div>
+    <div class="subtitle">Pick an amount you'd want to send @${creator.username} every month. Your card is charged once now, then again on the same date each month, until you cancel.</div>
+
+    <div class="amount-grid" id="amount-grid">
+      ${presets.map(p => `<button type="button" class="amount-btn" data-amount="${p}">${p.toLocaleString()} ${creator.currency}</button>`).join('')}
+    </div>
+
+    <div class="field">
+      <label for="custom-amount">Or enter your own amount (${creator.currency}/month)</label>
+      <input type="number" id="custom-amount" min="1" step="0.01" placeholder="0.00">
+    </div>
+
+    <div class="field">
+      <label for="fan-email">Email — for your receipt and to manage billing</label>
+      <input type="email" id="fan-email" placeholder="you@example.com">
+    </div>
+
+    <div class="field">
+      <label for="fan-name">Name (optional — shown to the creator)</label>
+      <input type="text" id="fan-name" placeholder="Anonymous">
+    </div>
+
+    <button class="btn-primary" id="submit-btn" type="button">Continue to payment</button>
+    <div class="toast" id="form-toast"></div>
+    <div class="fine-print">Card payments only, processed securely by Stripe. BayaCash never sees or stores your card details.</div>
+  `;
+
+  const grid = document.getElementById('amount-grid');
+  const customInput = document.getElementById('custom-amount');
+  let selectedAmount = presets[0];
+  grid.children[0].classList.add('selected');
+
+  grid.addEventListener('click', (e) => {
+    const btn = e.target.closest('.amount-btn');
+    if(!btn) return;
+    [...grid.children].forEach(c => c.classList.remove('selected'));
+    btn.classList.add('selected');
+    selectedAmount = Number(btn.dataset.amount);
+    customInput.value = '';
+  });
+
+  customInput.addEventListener('input', () => {
+    if(customInput.value){
+      [...grid.children].forEach(c => c.classList.remove('selected'));
+      selectedAmount = Number(customInput.value);
+    }
+  });
+
+  document.getElementById('submit-btn').addEventListener('click', async () => {
+    const btn = document.getElementById('submit-btn');
+    const toast = document.getElementById('form-toast');
+    const customVal = customInput.value ? Number(customInput.value) : null;
+    const amount = customVal || selectedAmount;
+    const fanEmail = document.getElementById('fan-email').value.trim();
+    const fanName = document.getElementById('fan-name').value.trim();
+
+    if(!amount || amount <= 0){
+      toast.textContent = 'Enter a valid monthly amount.';
+      toast.className = 'toast show err';
+      return;
+    }
+    if(!fanEmail || !fanEmail.includes('@')){
+      toast.textContent = 'A valid email is required.';
+      toast.className = 'toast show err';
+      return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = 'Starting checkout…';
+    toast.className = 'toast';
+
+    try{
+      const res = await fetch(`${API}/api/subscriptions`, {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({
+          username: creator.username,
+          amount,
+          fanEmail,
+          fanName: fanName || undefined,
+          successUrl: `${window.location.origin}${window.location.pathname}?u=${encodeURIComponent(creator.username)}&status=success&sub={CHECKOUT_SESSION_ID}`,
+          cancelUrl: `${window.location.origin}${window.location.pathname}?u=${encodeURIComponent(creator.username)}&status=cancelled`,
+        }),
+      });
+      const data = await res.json();
+      if(!res.ok || !data.success) throw new Error(data.message || 'Could not start checkout.');
+      // subscriptionId is our own sub_xxx — stash it so the success redirect
+      // (which only carries Stripe's session ID via {CHECKOUT_SESSION_ID})
+      // can still show the right cancel-anytime control.
+      sessionStorage.setItem('baya_pending_subscription_id', data.subscriptionId);
+      window.location.href = data.checkoutUrl;
+    }catch(err){
+      toast.textContent = err.message;
+      toast.className = 'toast show err';
+      btn.disabled = false;
+      btn.textContent = 'Continue to payment';
+    }
+  });
+}
+
+async function boot(){
+  if(!username){
+    renderError('This link is missing a creator — ask them for their monthly-support link.');
+    return;
+  }
+
+  if(status === 'cancelled'){
+    renderCancelledRedirect();
+    return;
+  }
+  if(status === 'success'){
+    // Stripe only hands back its own session ID on the redirect — our own
+    // sub_xxx (needed for the cancel button) was stashed in
+    // sessionStorage right before the redirect out to Stripe.
+    const subscriptionId = sessionStorage.getItem('baya_pending_subscription_id');
+    sessionStorage.removeItem('baya_pending_subscription_id');
+    if(!subscriptionId){
+      // Fan opened the success link in a fresh tab/session — still a real
+      // success (Stripe wouldn't send status=success otherwise), just
+      // without a cancel button we can wire up here.
+      document.getElementById('page-title').textContent = "You're in! — BayaCash";
+      app.innerHTML = `
+        <div class="status-icon">🎉</div>
+        <div class="status-title">You're now supporting @${username}</div>
+        <div class="status-body">Your card will be billed automatically every month. Check your email for a receipt with a link to manage or cancel.</div>
+      `;
+      return;
+    }
+    renderSuccess(subscriptionId);
+    return;
+  }
+
+  try{
+    const res = await fetch(`${API}/api/checkout/config/${encodeURIComponent(username)}`);
+    const data = await res.json();
+    if(!res.ok || !data.success) throw new Error(data.message || 'Creator not found.');
+    document.getElementById('page-title').textContent = `Support @${username} monthly — BayaCash`;
+    renderForm({ username: data.username, currency: data.currency });
+  }catch(err){
+    renderError(err.message);
+  }
+}
+
+boot();
+</script>
+</body>
+</html>

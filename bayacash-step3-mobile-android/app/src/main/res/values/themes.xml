@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Compose's MaterialTheme (ui/theme/Theme.kt) owns actual theming;
+         this exists only because the manifest needs a launch theme before
+         the first Compose frame renders. -->
+    <style name="Theme.BayaCash" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>

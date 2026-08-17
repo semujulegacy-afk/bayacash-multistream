@@ -1,0 +1,2183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#000000">
+
+<!-- Open Graph — makes this URL unfurl as the banner image when pasted
+     into Kick/YouTube/Twitch/Discord/WhatsApp/Facebook etc. -->
+<meta property="og:type"        content="website">
+<meta property="og:title"       id="og-title"       content="Support this creator on BayaCash">
+<meta property="og:description" content="Tap to send a tip — stream keeps playing">
+<meta property="og:image"       id="og-image"       content="/api/assets/og-banner/unknown">
+<meta property="og:url"         id="og-url"         content="">
+
+<title id="page-title">Tip — BayaCash</title>
+
+<!-- Stripe.js — required to actually collect card details client-side and
+     confirm the PaymentIntent the backend creates. Safe to load unconditionally:
+     it's a no-op until Stripe(publishableKey) is called with a real key. -->
+<script src="https://js.stripe.com/v3/"></script>
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+
+html,body{
+  height:100%;
+  background:#000;
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  overflow:hidden;
+}
+
+/* ── Simulated stream backdrop ── */
+.stream-bg{
+  position:fixed;
+  inset:0;
+  background:linear-gradient(160deg,#0d0d0d 0%,#1a1a1a 100%);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  z-index:0;
+}
+
+.stream-placeholder{
+  text-align:center;
+  color:rgba(255,255,255,0.15);
+  font-size:0.85rem;
+  letter-spacing:0.05em;
+  pointer-events:none;
+  user-select:none;
+}
+
+.live-dot{
+  display:inline-block;
+  width:8px;height:8px;
+  border-radius:50%;
+  background:#FF4444;
+  margin-right:6px;
+  animation:pulse 1.5s infinite;
+}
+
+@keyframes pulse{
+  0%,100%{opacity:1;transform:scale(1);}
+  50%{opacity:0.5;transform:scale(0.8);}
+}
+
+/* ── Bottom sheet ── */
+.sheet-overlay{
+  position:fixed;
+  inset:0;
+  background:rgba(0,0,0,0.55);
+  backdrop-filter:blur(2px);
+  z-index:10;
+  display:flex;
+  align-items:flex-end;
+  justify-content:center;
+}
+
+.sheet{
+  width:100%;
+  max-width:480px;
+  background:#111;
+  border-radius:24px 24px 0 0;
+  padding:0 0 env(safe-area-inset-bottom,16px);
+  max-height:92vh;
+  overflow-y:auto;
+  transform:translateY(0);
+  animation:slideUp 0.32s cubic-bezier(0.32,0.72,0,1);
+  position:relative;
+}
+
+@keyframes slideUp{
+  from{transform:translateY(100%);}
+  to{transform:translateY(0);}
+}
+
+.sheet-handle{
+  width:36px;height:4px;
+  background:rgba(255,255,255,0.2);
+  border-radius:2px;
+  margin:12px auto 0;
+}
+
+.sheet-head{
+  padding:16px 20px 0;
+  display:flex;
+  align-items:center;
+  gap:12px;
+}
+
+.creator-avatar{
+  width:44px;height:44px;
+  border-radius:50%;
+  background:linear-gradient(135deg,#FF8C42,#FF4E4E);
+  display:flex;align-items:center;justify-content:center;
+  font-size:1.2rem;font-weight:800;color:#fff;
+  flex-shrink:0;
+  overflow:hidden;
+}
+
+.creator-avatar img{
+  width:100%;height:100%;
+  object-fit:cover;
+  border-radius:50%;
+}
+
+.creator-info h2{
+  font-size:1rem;font-weight:700;color:#fff;
+}
+
+.creator-info p{
+  font-size:0.78rem;color:rgba(255,255,255,0.45);margin-top:2px;
+}
+
+.creator-bio{
+  font-size:0.78rem;color:rgba(255,255,255,0.65);
+  margin-top:2px;
+  max-width:100%;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.creator-bio:empty{display:none;}
+
+.live-badge{
+  margin-left:auto;
+  background:#FF4444;
+  color:#fff;
+  font-size:0.65rem;
+  font-weight:800;
+  letter-spacing:0.06em;
+  padding:3px 8px;
+  border-radius:4px;
+}
+
+/* ── Section labels ── */
+.section-label{
+  font-size:0.72rem;
+  font-weight:700;
+  letter-spacing:0.08em;
+  color:rgba(255,255,255,0.35);
+  text-transform:uppercase;
+  padding:20px 20px 10px;
+}
+
+/* ── Gift grid ── */
+.gift-grid{
+  display:grid;
+  grid-template-columns:repeat(2,1fr);
+  gap:12px;
+  padding:0 16px;
+}
+
+.gift-btn{
+  background:#111;
+  border:none;
+  border-radius:20px;
+  padding:20px 12px 16px;
+  cursor:default;
+  text-align:center;
+  position:relative;
+  outline:none;
+  overflow:visible;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+}
+
+.gift-btn.selected{
+  box-shadow:0 0 0 1.5px var(--gift-accent, #FF8C42);
+}
+
+.gift-img-wrap{
+  position:relative;
+  width:96px;
+  height:96px;
+  margin:0 auto 16px;
+  border-radius:50%;
+  flex-shrink:0;
+}
+
+.gift-sparkle{
+  position:absolute;
+  border-radius:50%;
+  z-index:3;
+  pointer-events:none;
+}
+
+/* Spinning conic ring sitting just outside the resting avatar — always on,
+   gives the grid a subtle "alive" feel even before anything is tapped. */
+.gift-ring{
+  position:absolute;
+  inset:-2px;
+  border-radius:50%;
+  z-index:0;
+  pointer-events:none;
+  animation:giftRingSpin 2.8s linear infinite;
+}
+
+@keyframes giftRingSpin{
+  from{ transform:rotate(0deg); }
+  to{ transform:rotate(360deg); }
+}
+
+.gift-img{
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  border-radius:50%;
+  display:block;
+  z-index:1;
+  animation:giftIdleBob 3.2s ease-in-out infinite;
+}
+
+@keyframes giftIdleBob{
+  0%,100%{ transform:translateY(0) scale(1); }
+  50%{ transform:translateY(-3px) scale(1.015); }
+}
+
+.gift-img-wrap.popped{
+  animation:giftPop 0.5s cubic-bezier(0.34,1.56,0.64,1);
+}
+
+@keyframes giftPop{
+  0%{ transform:scale(1); }
+  35%{ transform:scale(1.35) rotate(-6deg); }
+  60%{ transform:scale(0.92) rotate(3deg); }
+  100%{ transform:scale(1) rotate(0); }
+}
+
+.gift-animal{
+  font-size:0.625rem;
+  font-weight:600;
+  text-transform:uppercase;
+  letter-spacing:0.08em;
+  color:var(--gift-accent, #FF8C42);
+  opacity:0.75;
+  display:block;
+  margin-bottom:2px;
+}
+
+.gift-name{
+  font-size:0.85rem;
+  color:#fff;
+  font-weight:700;
+  text-transform:uppercase;
+  letter-spacing:0.02em;
+  display:block;
+  line-height:1.25;
+  margin-bottom:8px;
+}
+
+.gift-price{
+  font-size:0.85rem;
+  color:rgba(255,255,255,0.8);
+  font-weight:600;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:5px;
+  margin-bottom:16px;
+}
+
+.gift-send-btn{
+  width:100%;
+  padding:9px 0;
+  border:none;
+  border-radius:999px;
+  font-size:0.85rem;
+  font-weight:700;
+  color:#fff;
+  cursor:pointer;
+  margin-top:auto;
+  transition:opacity 0.1s;
+}
+
+.gift-send-btn:active{
+  opacity:0.7;
+}
+
+/* Combo badge — brief flash count for rapid repeat taps */
+.gift-combo{
+  position:absolute;
+  top:12px;
+  right:14px;
+  font-size:1.1rem;
+  font-weight:900;
+  color:var(--gift-accent, #FF8C42);
+  animation:comboPop 0.25s ease-out;
+  z-index:2;
+}
+
+@keyframes comboPop{
+  0%{ transform:scale(0); opacity:0; }
+  60%{ transform:scale(1.3); opacity:1; }
+  100%{ transform:scale(1); opacity:1; }
+}
+
+/* Full-screen flash tint on gift tap */
+.gift-screen-flash{
+  position:fixed;
+  inset:0;
+  pointer-events:none;
+  z-index:40;
+  opacity:0;
+  background:radial-gradient(circle at 50% 65%, var(--flash-color, #FF8C42) 0%, transparent 60%);
+}
+
+.gift-screen-flash.active{
+  animation:screenFlash 0.5s ease-out;
+}
+
+@keyframes screenFlash{
+  0%{ opacity:0; }
+  15%{ opacity:0.35; }
+  100%{ opacity:0; }
+}
+
+/* Second, softer pulse layered on top of the main flash for high-tier gifts
+   (Dragon, Snow Leopard, Phoenix) — makes the big sends feel heavier. */
+.gift-screen-flash-2{
+  position:fixed;
+  inset:0;
+  pointer-events:none;
+  z-index:40;
+  opacity:0;
+  mix-blend-mode:screen;
+  background:radial-gradient(circle at 50% 65%, var(--flash-color-2, #FF8C42) 0%, transparent 60%);
+}
+
+.gift-screen-flash-2.active{
+  animation:screenFlash2 0.5s ease-out;
+}
+
+@keyframes screenFlash2{
+  0%{ opacity:0; }
+  40%{ opacity:0.22; }
+  100%{ opacity:0; }
+}
+
+/* ── Gift-sent reveal — real animal photo launches from the tapped card,
+   flies to center screen, and lands in a big glowing reveal. Fires once a
+   tip actually succeeds (see showSuccess()), not just on selection. ── */
+.gift-fly-layer{
+  position:fixed;
+  inset:0;
+  pointer-events:none;
+  z-index:9999;
+}
+
+.gift-travel-img{
+  position:fixed;
+  border-radius:50%;
+  object-fit:cover;
+  z-index:9999;
+  transition:transform 0.55s cubic-bezier(0.22,1,0.36,1), opacity 0.2s ease-out;
+}
+
+.gift-launch-ring{
+  position:fixed;
+  border-radius:50%;
+  z-index:9999;
+  opacity:0.9;
+  transition:transform 0.5s ease-out, opacity 0.5s ease-out;
+}
+
+.gift-reveal{
+  position:fixed;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  opacity:0;
+  z-index:9999;
+}
+
+.gift-reveal.show{
+  animation:giftRevealIn 0.45s ease-out forwards;
+}
+
+.gift-reveal.hide{
+  animation:giftRevealOut 0.4s ease-in forwards;
+}
+
+@keyframes giftRevealIn{
+  0%{ opacity:0; transform:scale(0.6); }
+  60%{ opacity:1; transform:scale(1.08); }
+  80%{ transform:scale(0.97); }
+  100%{ opacity:1; transform:scale(1); }
+}
+
+@keyframes giftRevealOut{
+  to{ opacity:0; transform:scale(0.75); }
+}
+
+.gift-reveal .reveal-animal-name{
+  font-size:0.72rem;
+  font-weight:800;
+  text-transform:uppercase;
+  letter-spacing:0.25em;
+  margin-bottom:12px;
+  opacity:0;
+  animation:giftFadeUp 0.3s ease-out 0.2s forwards;
+}
+
+.gift-reveal .reveal-gift-title{
+  font-size:1.3rem;
+  font-weight:900;
+  color:#fff;
+  text-transform:uppercase;
+  letter-spacing:0.03em;
+  text-shadow:0 4px 20px rgba(0,0,0,0.6);
+  margin-top:16px;
+  opacity:0;
+  animation:giftFadeUp 0.3s ease-out 0.3s forwards;
+}
+
+.gift-reveal .reveal-gift-price{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  font-size:0.9rem;
+  font-weight:700;
+  margin-top:4px;
+  opacity:0;
+  animation:giftFadeUp 0.3s ease-out 0.3s forwards;
+}
+
+@keyframes giftFadeUp{
+  from{ opacity:0; transform:translateY(10px); }
+  to{ opacity:1; transform:translateY(0); }
+}
+
+.reveal-photo-wrap{ position:relative; }
+
+.reveal-halo{
+  position:absolute;
+  border-radius:50%;
+  animation:giftHaloPulse 2.2s ease-in-out infinite;
+}
+
+@keyframes giftHaloPulse{
+  0%,100%{ transform:scale(0.9); opacity:0.6; }
+  50%{ transform:scale(1.1); opacity:1; }
+}
+
+.reveal-ring{
+  position:absolute;
+  border-radius:50%;
+  animation:giftRingSpin 2.2s linear infinite;
+}
+
+.reveal-photo{
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  border-radius:50%;
+  z-index:2;
+  animation:giftRevealPhotoPulse 2.5s ease-in-out infinite;
+}
+
+@keyframes giftRevealPhotoPulse{
+  0%,100%{ transform:scale(1); }
+  50%{ transform:scale(1.04); }
+}
+
+.reveal-sparkle{
+  position:absolute;
+  border-radius:50%;
+  z-index:3;
+}
+
+.gift-particle{
+  position:fixed;
+  border-radius:50%;
+  z-index:9999;
+  pointer-events:none;
+}
+
+/* ── Custom amount ── */
+.custom-row{
+  padding:14px 16px 0;
+  display:flex;
+  gap:10px;
+  align-items:center;
+}
+
+.custom-input-wrap{
+  flex:1;
+  position:relative;
+}
+
+.custom-currency{
+  position:absolute;
+  left:12px;top:50%;
+  transform:translateY(-50%);
+  color:rgba(255,255,255,0.4);
+  font-size:0.85rem;
+  font-weight:700;
+  pointer-events:none;
+}
+
+.custom-input{
+  width:100%;
+  background:rgba(255,255,255,0.07);
+  border:1.5px solid rgba(255,255,255,0.12);
+  border-radius:12px;
+  padding:12px 12px 12px 48px;
+  color:#fff;
+  font-size:1rem;
+  font-weight:600;
+  outline:none;
+}
+
+.custom-input:focus{border-color:#FF8C42;}
+.custom-input::placeholder{color:rgba(255,255,255,0.2);}
+
+/* ── Fan name ── */
+.fan-name-row{
+  padding:14px 16px 0;
+}
+
+.fan-name-input{
+  width:100%;
+  background:rgba(255,255,255,0.07);
+  border:1.5px solid rgba(255,255,255,0.12);
+  border-radius:12px;
+  padding:12px 14px;
+  color:#fff;
+  font-size:0.95rem;
+  outline:none;
+}
+
+.fan-name-input:focus{border-color:#FF8C42;}
+.fan-name-input::placeholder{color:rgba(255,255,255,0.2);}
+
+/* ── Payment methods ── */
+.method-list{
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  padding:0 16px;
+}
+
+.method-btn{
+  background:rgba(255,255,255,0.06);
+  border:1.5px solid rgba(255,255,255,0.08);
+  border-radius:14px;
+  padding:14px 16px;
+  display:flex;
+  align-items:center;
+  gap:12px;
+  cursor:pointer;
+  transition:all 0.15s;
+  outline:none;
+  width:100%;
+  text-align:left;
+}
+
+.method-btn.selected{
+  background:rgba(255,140,66,0.12);
+  border-color:#FF8C42;
+}
+
+.method-icon{
+  font-size:1.4rem;
+  flex-shrink:0;
+}
+
+.method-info{flex:1;}
+
+.method-name{
+  font-size:0.9rem;
+  font-weight:700;
+  color:#fff;
+}
+
+.method-desc{
+  font-size:0.73rem;
+  color:rgba(255,255,255,0.4);
+  margin-top:2px;
+}
+
+.method-check{
+  width:20px;height:20px;
+  border-radius:50%;
+  border:2px solid rgba(255,255,255,0.2);
+  flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;
+  font-size:0.7rem;
+  color:transparent;
+  transition:all 0.15s;
+}
+
+.method-btn.selected .method-check{
+  background:#FF8C42;
+  border-color:#FF8C42;
+  color:#fff;
+}
+
+/* ── Phone input (for mobile money) ── */
+.phone-row{
+  padding:10px 16px 0;
+  display:none;
+}
+
+.phone-row.visible{display:block;}
+
+.phone-input{
+  width:100%;
+  background:rgba(255,255,255,0.07);
+  border:1.5px solid rgba(255,255,255,0.12);
+  border-radius:12px;
+  padding:12px 14px;
+  color:#fff;
+  font-size:0.95rem;
+  outline:none;
+}
+
+.phone-input:focus{border-color:#FF8C42;}
+.phone-input::placeholder{color:rgba(255,255,255,0.2);}
+
+/* ── Coin picker (for crypto) ── */
+.coin-row{
+  padding:10px 16px 0;
+  display:none;
+}
+
+.coin-row.visible{display:block;}
+
+.coin-select{
+  width:100%;
+  background:rgba(255,255,255,0.07);
+  border:1.5px solid rgba(255,255,255,0.12);
+  border-radius:12px;
+  padding:12px 14px;
+  color:#fff;
+  font-size:0.95rem;
+  outline:none;
+}
+
+.coin-select:focus{border-color:#FF8C42;}
+
+/* ── Card element (Stripe) ── */
+.card-row{
+  padding:10px 16px 0;
+  display:none;
+}
+
+.card-row.visible{display:block;}
+
+.card-element-wrap{
+  background:rgba(255,255,255,0.07);
+  border:1.5px solid rgba(255,255,255,0.12);
+  border-radius:12px;
+  padding:14px;
+  transition:border-color 0.15s;
+}
+
+.card-element-wrap.StripeElement--focus{border-color:#FF8C42;}
+.card-element-wrap.StripeElement--invalid{border-color:#FF5A5A;}
+
+.card-element-error{
+  color:#FF8080;
+  font-size:0.78rem;
+  margin-top:6px;
+  min-height:1em;
+}
+
+/* ── Recurring (monthly) toggle — card rail only ── */
+.recurring-row{
+  padding:12px 16px 0;
+  display:none;
+}
+
+.recurring-row.visible{display:block;}
+
+.recurring-toggle{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  background:rgba(255,255,255,0.06);
+  border:1.5px solid rgba(255,255,255,0.08);
+  border-radius:14px;
+  padding:12px 14px;
+  cursor:pointer;
+  user-select:none;
+}
+
+.recurring-toggle.disabled{
+  opacity:0.4;
+  cursor:not-allowed;
+}
+
+.recurring-switch{
+  position:relative;
+  width:38px;height:22px;
+  flex-shrink:0;
+  background:rgba(255,255,255,0.15);
+  border-radius:999px;
+  transition:background 0.15s;
+}
+
+.recurring-switch::after{
+  content:'';
+  position:absolute;
+  top:2px;left:2px;
+  width:18px;height:18px;
+  border-radius:50%;
+  background:#fff;
+  transition:transform 0.15s;
+}
+
+.recurring-toggle input{display:none;}
+
+.recurring-toggle input:checked + .recurring-switch{background:#FF8C42;}
+.recurring-toggle input:checked + .recurring-switch::after{transform:translateX(16px);}
+
+.recurring-label{
+  font-size:0.87rem;
+  font-weight:600;
+  color:#fff;
+}
+
+.recurring-sub{
+  font-size:0.73rem;
+  color:rgba(255,255,255,0.4);
+  margin-top:1px;
+}
+
+/* ── Fan email (required once "Make this monthly" is on) ── */
+.fan-email-row{
+  padding:10px 16px 0;
+  display:none;
+}
+
+.fan-email-row.visible{display:block;}
+
+.fan-email-input{
+  width:100%;
+  background:rgba(255,255,255,0.07);
+  border:1.5px solid rgba(255,255,255,0.12);
+  border-radius:12px;
+  padding:12px 14px;
+  color:#fff;
+  font-size:0.95rem;
+  outline:none;
+}
+
+.fan-email-input:focus{border-color:#FF8C42;}
+.fan-email-input::placeholder{color:rgba(255,255,255,0.2);}
+
+/* ── Crypto pay box (deposit address shown after process-tip) ── */
+#crypto-pay-state{
+  display:none;
+  padding:28px 20px 32px;
+  text-align:center;
+}
+
+.crypto-pay-note{
+  color:rgba(255,255,255,0.5);
+  font-size:0.85rem;
+  margin-bottom:18px;
+}
+
+.crypto-pay-amount{
+  font-size:1.3rem;
+  font-weight:800;
+  color:#fff;
+  margin-bottom:4px;
+}
+
+.crypto-pay-fee-note{
+  color:rgba(255,255,255,0.35);
+  font-size:0.75rem;
+  margin-bottom:18px;
+}
+
+.crypto-address-box{
+  background:rgba(255,255,255,0.06);
+  border:1.5px solid rgba(255,255,255,0.12);
+  border-radius:12px;
+  padding:14px;
+  font-family:monospace;
+  font-size:0.8rem;
+  color:#fff;
+  word-break:break-all;
+  margin-bottom:12px;
+}
+
+.crypto-copy-btn{
+  width:100%;
+  padding:12px;
+  background:rgba(255,140,66,0.15);
+  border:1.5px solid #FF8C42;
+  border-radius:12px;
+  color:#FF8C42;
+  font-weight:700;
+  font-size:0.85rem;
+  cursor:pointer;
+  margin-bottom:20px;
+}
+
+.crypto-pending-dot{
+  display:inline-block;
+  width:8px;height:8px;
+  border-radius:50%;
+  background:#FF8C42;
+  margin-right:6px;
+  animation:pulse 1.5s infinite;
+}
+
+/* ── Fee summary ── */
+.fee-summary{
+  margin:16px 16px 0;
+  background:rgba(255,255,255,0.04);
+  border-radius:12px;
+  padding:12px 14px;
+  display:none;
+}
+
+.fee-summary.visible{display:block;}
+
+.fee-row{
+  display:flex;
+  justify-content:space-between;
+  font-size:0.8rem;
+  color:rgba(255,255,255,0.5);
+  margin-bottom:6px;
+}
+
+.fee-row:last-child{margin-bottom:0;}
+
+.fee-row.total{
+  color:#fff;
+  font-weight:700;
+  font-size:0.9rem;
+  padding-top:8px;
+  border-top:1px solid rgba(255,255,255,0.08);
+  margin-top:6px;
+}
+
+.fee-row span:last-child{color:#FF8C42;}
+.fee-row.total span:last-child{color:#FF8C42;}
+
+/* ── Pay button ── */
+.pay-wrap{
+  padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));
+}
+
+.pay-btn{
+  width:100%;
+  padding:16px;
+  background:linear-gradient(135deg,#FF8C42,#FF4E4E);
+  border:none;
+  border-radius:16px;
+  color:#fff;
+  font-size:1rem;
+  font-weight:800;
+  letter-spacing:0.02em;
+  cursor:pointer;
+  position:relative;
+  overflow:hidden;
+  transition:opacity 0.15s,transform 0.1s;
+}
+
+.pay-btn:active{transform:scale(0.98);opacity:0.9;}
+.pay-btn:disabled{opacity:0.4;cursor:not-allowed;}
+
+.pay-btn .shimmer{
+  position:absolute;
+  top:0;left:-100%;
+  width:60%;height:100%;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,0.2),transparent);
+  animation:shimmer 2s infinite;
+}
+
+@keyframes shimmer{
+  0%{left:-100%;}
+  100%{left:200%;}
+}
+
+/* ── States: loading, success, error ── */
+#loading-state{
+  text-align:center;
+  padding:48px 20px;
+  color:rgba(255,255,255,0.4);
+  font-size:0.9rem;
+  display:none;
+}
+
+#success-state{
+  display:none;
+  padding:32px 20px 32px;
+  text-align:center;
+}
+
+.success-emoji{
+  font-size:4rem;
+  display:block;
+  margin-bottom:16px;
+  animation:popIn 0.4s cubic-bezier(0.34,1.56,0.64,1);
+}
+
+@keyframes popIn{
+  from{transform:scale(0);opacity:0;}
+  to{transform:scale(1);opacity:1;}
+}
+
+.success-title{
+  font-size:1.4rem;
+  font-weight:800;
+  color:#fff;
+  margin-bottom:8px;
+}
+
+.success-sub{
+  font-size:0.9rem;
+  color:rgba(255,255,255,0.5);
+  line-height:1.5;
+}
+
+.success-amount{
+  font-size:2rem;
+  font-weight:900;
+  color:#FF8C42;
+  margin:16px 0;
+  display:block;
+}
+
+.confetti-burst{
+  position:fixed;
+  inset:0;
+  pointer-events:none;
+  z-index:999;
+}
+
+#error-banner{
+  margin:0 16px;
+  background:rgba(255,80,80,0.12);
+  border:1px solid rgba(255,80,80,0.3);
+  border-radius:10px;
+  padding:10px 14px;
+  font-size:0.82rem;
+  color:#FF8080;
+  display:none;
+}
+
+/* ── Particles ── */
+.particle{
+  position:fixed;
+  pointer-events:none;
+  z-index:999;
+  font-size:1.4rem;
+  animation:fall linear forwards;
+}
+
+@keyframes fall{
+  0%{transform:translateY(-20px) rotate(0deg);opacity:1;}
+  100%{transform:translateY(110vh) rotate(720deg);opacity:0;}
+}
+</style>
+</head>
+<body>
+
+<!-- Simulated stream playing behind the sheet -->
+<div class="stream-bg">
+  <div class="stream-placeholder">
+    <span class="live-dot"></span>STREAM LIVE
+  </div>
+</div>
+
+<!-- Confetti container -->
+<div class="confetti-burst" id="confetti"></div>
+
+<!-- Gift tap screen flash -->
+<div class="gift-screen-flash" id="gift-screen-flash"></div>
+<!-- Second, stronger flash pulse used only for high-tier gift sends -->
+<div class="gift-screen-flash-2" id="gift-screen-flash-2"></div>
+
+<!-- Bottom sheet -->
+<div class="sheet-overlay">
+  <div class="sheet" id="main-sheet">
+    <div class="sheet-handle"></div>
+
+    <!-- Loading -->
+    <div id="loading-state">Loading creator...</div>
+
+    <!-- Success -->
+    <div id="success-state">
+      <span class="success-emoji" id="success-emoji">🎉</span>
+      <div class="success-title" id="success-title">Tip sent!</div>
+      <span class="success-amount" id="success-amount"></span>
+      <div class="success-sub" id="success-sub"></div>
+    </div>
+
+    <!-- Crypto deposit screen — fan sends crypto manually, webhook confirms later -->
+    <div id="crypto-pay-state">
+      <span class="success-emoji">₿</span>
+      <div class="success-title"><span class="crypto-pending-dot"></span>Send this exact amount</div>
+      <div class="crypto-pay-amount" id="crypto-pay-amount">—</div>
+      <div class="crypto-pay-fee-note" id="crypto-pay-fee-note"></div>
+      <div class="crypto-address-box" id="crypto-pay-address">—</div>
+      <button class="crypto-copy-btn" id="crypto-copy-btn" type="button">Copy address</button>
+      <div class="crypto-pay-note" id="crypto-pay-note">
+        We'll credit @<span id="crypto-pay-username"></span> as soon as it confirms on-chain. You can close this page.
+      </div>
+    </div>
+
+    <!-- Main tip form -->
+    <div id="tip-form">
+
+      <div class="sheet-head">
+        <div class="creator-avatar" id="creator-avatar">?</div>
+        <div class="creator-info">
+          <h2 id="creator-name">Loading...</h2>
+          <p id="creator-sub">BayaCash</p>
+          <p class="creator-bio" id="creator-bio"></p>
+        </div>
+        <div class="live-badge">LIVE</div>
+      </div>
+
+      <div id="error-banner"></div>
+
+      <!-- Fan's own country/currency — gifts and fees below are priced and
+           charged in whichever currency this resolves to (see
+           services/countryCurrency.js), defaulting to the creator's own
+           country/currency until the fan changes it. -->
+      <div class="section-label">Paying from</div>
+      <div class="custom-row">
+        <select class="custom-input" id="fan-country" style="width:100%"></select>
+      </div>
+
+      <!-- Gifts -->
+      <div class="section-label">Send a gift</div>
+      <div class="gift-grid" id="gift-grid"></div>
+
+      <!-- Custom amount -->
+      <div class="section-label">Or enter amount</div>
+      <div class="custom-row">
+        <div class="custom-input-wrap">
+          <span class="custom-currency" id="currency-symbol">UGX</span>
+          <input class="custom-input" type="number" id="custom-amount"
+            placeholder="0" min="100" inputmode="decimal">
+        </div>
+      </div>
+
+      <!-- Fan name -->
+      <div class="section-label">Your name (shown on stream)</div>
+      <div class="fan-name-row">
+        <input class="fan-name-input" type="text" id="fan-name"
+          placeholder="Anonymous fan" maxlength="40">
+      </div>
+
+      <!-- Payment methods -->
+      <div class="section-label">Pay with</div>
+      <div class="method-list" id="method-list"></div>
+
+      <!-- Phone (mobile money) -->
+      <div class="phone-row" id="phone-row">
+        <input class="phone-input" type="tel" id="phone-input"
+          placeholder="+256 7XX XXX XXX" inputmode="tel">
+      </div>
+
+      <!-- Coin picker (crypto) -->
+      <div class="coin-row" id="coin-row">
+        <select class="coin-select" id="coin-select">
+          <option value="">Choose a coin…</option>
+        </select>
+      </div>
+
+      <!-- Card entry (Stripe Elements — real card collection, not a placeholder) -->
+      <div class="card-row" id="card-row">
+        <div class="card-element-wrap" id="card-element"><!-- Stripe mounts here --></div>
+        <div class="card-element-error" id="card-element-error"></div>
+      </div>
+
+      <!-- Recurring (monthly) — card rail only. Redirects to Stripe Checkout
+           instead of using the inline card element above (see
+           services/subscriptions.js) — those two entry paths don't mix, so
+           the card-row above is hidden while this is checked (see
+           toggleRecurring() in the script). -->
+      <div class="recurring-row" id="recurring-row">
+        <label class="recurring-toggle" id="recurring-toggle-label">
+          <input type="checkbox" id="recurring-checkbox">
+          <span class="recurring-switch"></span>
+          <span>
+            <div class="recurring-label">Make this monthly</div>
+            <div class="recurring-sub">Support @<span id="recurring-username"></span> every month — cancel anytime</div>
+          </span>
+        </label>
+      </div>
+
+      <!-- Email — only required for the monthly path above; Stripe needs it
+           to bill the subscription and send receipts. One-off tips don't
+           collect this. -->
+      <div class="fan-email-row" id="fan-email-row">
+        <input class="fan-email-input" type="email" id="fan-email-input"
+          placeholder="you@example.com" maxlength="254">
+      </div>
+
+      <!-- Fee summary -->
+      <div class="fee-summary" id="fee-summary">
+        <div class="fee-row"><span>Tip amount</span><span id="fee-tip">—</span></div>
+        <div class="fee-row"><span>Processing fee</span><span id="fee-network">—</span></div>
+        <div class="fee-row total"><span>You pay</span><span id="fee-total">—</span></div>
+      </div>
+
+      <!-- Pay button -->
+      <div class="pay-wrap">
+        <button class="pay-btn" id="pay-btn" disabled>
+          <span class="shimmer"></span>
+          <span id="pay-btn-text">Select a gift or enter amount</span>
+        </button>
+      </div>
+
+    </div><!-- /tip-form -->
+  </div>
+</div>
+
+<script>
+const API = window.location.origin;
+const params = new URLSearchParams(window.location.search);
+const username = params.get('user') || params.get('username') || '';
+
+// ── Gift catalog ──────────────────────────────────────────────────────────
+// Fetched from GET /api/checkout/gifts/:username in boot(), priced for this
+// creator's currency by services/giftCatalog.js — NOT hardcoded here
+// anymore. Previously this array was the only place gift prices existed,
+// computed client-side and sent straight to /process-tip as a trusted
+// `amount`. The server now recomputes and enforces the real price from its
+// own catalog regardless of what this array (or a tampered request) says —
+// see schema_gift_catalog_migration.sql for the full story. This array is
+// display-only from here on.
+let GIFT_CATALOG = [];
+
+// Tracks rapid repeat taps on the same gift, purely for the combo badge —
+// doesn't affect price, only the fun-factor of the tap animation.
+const comboState = {};
+
+const METHOD_CONFIG = {
+  MOBILE_MONEY:   { icon:'📱', name:'Mobile Money',   desc:'MTN MoMo · Airtel Money · M-Pesa', needsPhone:true  },
+  CARD:           { icon:'💳', name:'Card',            desc:'Visa · Mastercard · any card',     needsPhone:false },
+  PIX:            { icon:'⚡', name:'Pix',             desc:'Instant Brazil transfer',           needsPhone:false },
+  LOCAL_WALLET:   { icon:'📲', name:'Local Wallet',   desc:'GCash · OVO · GoPay · PayNow',     needsPhone:false },
+  WALLET:         { icon:'📱', name:'Mobile Wallet',  desc:'Vodafone Cash · Orange Cash',      needsPhone:true  },
+  LOCAL_TRANSFER: { icon:'🏦', name:'Bank Transfer',  desc:'EFT · Capitec · SnapScan',         needsPhone:false },
+  CRYPTO:         { icon:'🪙', name:'Crypto',         desc:'BTC · ETH · USDT · any coin',      needsPhone:false, needsCoin:true },
+};
+
+// Fallback coin list — shown immediately, replaced once /crypto-currencies loads
+const FALLBACK_COINS = ['btc','eth','usdttrc20','usdterc20','ltc','bnb','sol','xrp','doge','ada'];
+
+// ── State ─────────────────────────────────────────────────────────────────
+let creator = null;
+let selectedGift = null;
+let selectedMethod = null;
+let isRecurring = false;
+let lastQuote = null;
+let currency = 'UGX';
+// (gift price scaling now happens server-side in services/giftCatalog.js —
+// see the GIFT_CATALOG fetch in boot())
+
+// The fan's own country — determines what currency they see/pay in (see
+// services/countryCurrency.js, the server-side source of truth for this
+// same mapping). Defaults to the creator's own country until the fan picks
+// a different one from the "Paying from" select.
+let fanCountry = null;
+
+// Mirrors services/countryCurrency.js's COUNTRY_CURRENCY table — kept in
+// sync by hand since this is just the picker's option list; the server
+// re-derives the authoritative currency from the country code it receives,
+// so a stale/mismatched entry here would only affect what's *displayed*
+// before the /quote round-trip, never what's actually charged.
+const FAN_COUNTRIES = [
+  ['UG','Uganda'], ['KE','Kenya'], ['TZ','Tanzania'], ['RW','Rwanda'],
+  ['MZ','Mozambique'], ['MW','Malawi'], ['ZM','Zambia'], ['ZW','Zimbabwe'],
+  ['GH','Ghana'], ['SN','Senegal'], ['CI',"Côte d'Ivoire"], ['TG','Togo'],
+  ['BJ','Benin'], ['CM','Cameroon'], ['CD','DR Congo'], ['CG','Congo'],
+  ['GA','Gabon'], ['AO','Angola'], ['MG','Madagascar'],
+  ['NG','Nigeria'], ['ZA','South Africa'],
+  ['BR','Brazil'], ['MX','Mexico'], ['CO','Colombia'], ['AR','Argentina'],
+  ['CL','Chile'], ['PE','Peru'],
+  ['ID','Indonesia'], ['PH','Philippines'], ['MY','Malaysia'], ['TH','Thailand'],
+  ['VN','Vietnam'], ['SG','Singapore'],
+  ['US','United States'], ['GB','United Kingdom'], ['CA','Canada'],
+  ['AU','Australia'], ['EG','Egypt'],
+  ['DE','Germany'], ['FR','France'], ['ES','Spain'], ['IT','Italy'],
+  ['NL','Netherlands'], ['IE','Ireland'], ['PT','Portugal'],
+];
+
+// Stripe Elements — initialized in boot() once we know the publishable key.
+// cardElement stays null (and CARD is simply not offered as a working
+// option) if Stripe.js failed to load or no key was configured.
+let stripe = null;
+let cardElement = null;
+
+// ── Boot ──────────────────────────────────────────────────────────────────
+async function boot() {
+  if (!username) {
+    showError('No creator specified in the link.');
+    return;
+  }
+
+  // Fan is being redirected back here from Stripe Checkout (see
+  // submitSubscription() below and the successUrl/cancelUrl it builds) —
+  // show the monthly-support confirmation instead of the normal tip form.
+  // Stripe itself already confirmed the card and created the subscription
+  // at this point (checkout.session.completed fired server-side); this is
+  // purely a "thanks" screen, not a status check.
+  if (params.get('sub_success') === '1') {
+    showSubscriptionSuccess(username);
+    return;
+  }
+  // sub_cancel=1 (fan backed out of Stripe Checkout) falls through to the
+  // normal tip form below — nothing special to show, they just land back
+  // where they started.
+
+  showLoading(true);
+
+  try {
+    const res = await fetch(`${API}/api/checkout/config/${encodeURIComponent(username)}`);
+    const data = await res.json();
+    if (!data.success) throw new Error(data.message || 'Creator not found.');
+    creator = data;
+    currency = data.currency;
+    fanCountry = data.country; // default: pay in the creator's own currency until the fan changes it
+
+    // Populate "Paying from" — creator's own country listed first and
+    // preselected, then the rest alphabetically by label.
+    const countrySelect = document.getElementById('fan-country');
+    const rest = FAN_COUNTRIES.filter(([code]) => code !== data.country)
+      .sort((a, b) => a[1].localeCompare(b[1]));
+    const ordered = FAN_COUNTRIES.some(([code]) => code === data.country)
+      ? [FAN_COUNTRIES.find(([code]) => code === data.country), ...rest]
+      : [...rest];
+    countrySelect.innerHTML = ordered.map(([code, label]) =>
+      `<option value="${code}" ${code === fanCountry ? 'selected' : ''}>${label}</option>`
+    ).join('');
+    countrySelect.addEventListener('change', onFanCountryChange);
+
+    // Gift prices come from the server now — GET /api/checkout/gifts/:username
+    // runs services/giftCatalog.js (the same code /quote and /process-tip use
+    // to compute the real charge), so what's displayed here always matches
+    // what will actually be charged. Fetched alongside config rather than
+    // blocking on it, since gifts don't depend on anything config returns.
+    try {
+      const giftRes = await fetch(`${API}/api/checkout/gifts/${encodeURIComponent(username)}?country=${encodeURIComponent(fanCountry)}`);
+      const giftData = await giftRes.json();
+      if (giftData.success) {
+        GIFT_CATALOG = giftData.gifts;
+        currency = giftData.currency; // fan's currency, once resolved server-side
+      } else {
+        console.warn('[checkout] Could not load gift catalog:', giftData.message);
+      }
+    } catch (giftErr) {
+      // Non-fatal — the free-form custom-amount tip flow still works fine
+      // without gifts; just the gift grid stays empty.
+      console.warn('[checkout] Gift catalog fetch failed:', giftErr.message);
+    }
+
+    // Update OG tags dynamically (for crawlers hitting the page server-side
+    // these are set by the server; this covers client-side share scenarios)
+    document.getElementById('og-title').content = `Support @${username} on BayaCash`;
+    document.getElementById('og-image').content = `${API}/api/assets/og-banner/${username}`;
+    document.getElementById('og-url').content = window.location.href;
+    document.title = `Tip @${username} — BayaCash`;
+
+    // Creator header
+    document.getElementById('creator-name').textContent = data.displayName || `@${username}`;
+    document.getElementById('creator-sub').textContent = `${data.country} · ${currency}`;
+
+    const avatarEl = document.getElementById('creator-avatar');
+    if (data.avatarUrl && /^https?:\/\//i.test(data.avatarUrl)) {
+      // Falls back to the letter-avatar if the URL 404s, times out, or
+      // otherwise fails to load — a creator's pasted link isn't validated
+      // beyond scheme/shape server-side, so the image itself might not
+      // actually resolve.
+      avatarEl.innerHTML = '';
+      const img = document.createElement('img');
+      img.src = data.avatarUrl;
+      img.alt = data.displayName || `@${username}`;
+      img.onerror = () => { avatarEl.innerHTML = ''; avatarEl.textContent = username.charAt(0).toUpperCase(); };
+      avatarEl.appendChild(img);
+    } else {
+      avatarEl.textContent = username.charAt(0).toUpperCase();
+    }
+
+    document.getElementById('creator-bio').textContent = data.bio || '';
+    document.getElementById('currency-symbol').textContent = currency;
+    document.getElementById('recurring-username').textContent = username;
+
+    renderGifts();
+    renderMethods(data.supportedMethods || ['CARD']);
+
+    const giftParam = params.get('gift');
+    if (giftParam) {
+      setTimeout(() => {
+        const btn = document.querySelector(`.gift-btn[data-id="${giftParam}"]`);
+        if (btn) {
+          selectGift(btn);
+          btn.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }, 0);
+    }
+
+    if ((data.supportedMethods || []).includes('CRYPTO')) {
+      loadCoins();
+    }
+
+    if ((data.supportedMethods || []).includes('CARD')) {
+      initStripeElements(data.stripePublishableKey);
+    }
+
+  } catch(err) {
+    showError(err.message);
+  } finally {
+    showLoading(false);
+  }
+}
+
+// ── Render gifts ──────────────────────────────────────────────────────────
+function renderGifts() {
+  const grid = document.getElementById('gift-grid');
+  grid.innerHTML = GIFT_CATALOG.map(g => {
+    // g.price comes straight from GET /api/checkout/gifts/:username —
+    // server-computed via services/giftCatalog.js, a fixed 2dp string like
+    // "2200.00". This is what will actually be charged; no client math.
+    const price = Number(g.price);
+    return `<div class="gift-btn" data-id="${g.id}" data-price="${price}"
+              data-emoji="${g.emoji}" data-hex="${g.hex}" data-animal="${g.animal}"
+              data-name="${g.name}" data-image="${g.image}"
+              style="--gift-accent:${g.hex}">
+      <div class="gift-img-wrap" id="gift-img-wrap-${g.id}">
+        <div class="gift-ring" style="background:conic-gradient(from 0deg, transparent 0%, ${g.hex} 40%, #fff 50%, transparent 65%);"></div>
+        <img class="gift-img" src="${g.image}" alt="${g.name}" loading="lazy">
+      </div>
+      <span class="gift-animal">${g.animal}</span>
+      <span class="gift-name">${g.name}</span>
+      <span class="gift-price"><span>${g.emoji}</span><span>${currency} ${price.toLocaleString()}</span></span>
+      <button class="gift-send-btn" style="background:${g.hex}" onclick="selectGiftById('${g.id}')">Send</button>
+    </div>`;
+  }).join('');
+
+  // Always-on orbiting sparkles around each grid avatar — mirrors the big
+  // reveal's sparkle ring so the tile reads as alive even before it's tapped.
+  const SPARKLE_SPECS = [
+    { startAngle: 0,             radius: 56, duration: 3.4, size: 4 },
+    { startAngle: Math.PI / 1.5, radius: 56, duration: 3.4, size: 3 },
+    { startAngle: Math.PI,       radius: 56, duration: 3.4, size: 4 },
+    { startAngle: Math.PI / 3,   radius: 50, duration: 4.8, size: 3 },
+  ];
+  GIFT_CATALOG.forEach(g => {
+    const wrap = document.getElementById(`gift-img-wrap-${g.id}`);
+    if (!wrap) return;
+    SPARKLE_SPECS.forEach(spec => {
+      const s = document.createElement('div');
+      s.className = 'gift-sparkle';
+      s.style.cssText = `width:${spec.size}px;height:${spec.size}px;background:${g.hex};
+        box-shadow:0 0 ${spec.size * 2}px ${g.hex};opacity:0.7;
+        top:${48 - spec.size / 2}px;left:${48 - spec.size / 2}px;`;
+      wrap.appendChild(s);
+      animateOrbit(s, spec.startAngle, spec.radius, spec.duration);
+    });
+  });
+}
+
+function selectGiftById(giftId) {
+  const btn = document.querySelector(`.gift-btn[data-id="${giftId}"]`);
+  if (btn) selectGift(btn);
+}
+
+// ── Fan changed their "Paying from" country ────────────────────────────────
+// Re-fetches the gift catalog priced in the newly-selected currency, updates
+// the on-screen currency label, and refreshes any in-progress quote so the
+// fee summary/pay button reflect the new currency immediately.
+async function onFanCountryChange(event) {
+  fanCountry = event.target.value;
+
+  try {
+    const giftRes = await fetch(`${API}/api/checkout/gifts/${encodeURIComponent(username)}?country=${encodeURIComponent(fanCountry)}`);
+    const giftData = await giftRes.json();
+    if (giftData.success) {
+      GIFT_CATALOG = giftData.gifts;
+      currency = giftData.currency;
+    }
+  } catch (err) {
+    console.warn('[checkout] Gift catalog re-fetch failed on country change:', err.message);
+  }
+
+  // Re-fetch supported methods for the fan's new country — a Brazilian fan
+  // should see PIX, a Southeast Asian fan should see Local Wallet, etc.,
+  // regardless of where the creator themselves is based. Mirrors the same
+  // country-based routing routes/checkout.js already applies at
+  // /quote and /process-tip time (see resolveProvider() there).
+  try {
+    const configRes = await fetch(`${API}/api/checkout/config/${encodeURIComponent(username)}?country=${encodeURIComponent(fanCountry)}`);
+    const configData = await configRes.json();
+    if (configData.success) {
+      const previouslySelected = selectedMethod;
+      renderMethods(configData.supportedMethods || ['CARD']);
+      // If the fan's previously-selected method still exists for the new
+      // country, keep it selected; otherwise clear it so they pick again
+      // rather than silently submitting against a method no longer shown.
+      const stillAvailable = (configData.supportedMethods || []).includes(previouslySelected);
+      if (stillAvailable) {
+        const btn = document.querySelector(`.method-btn[data-method="${previouslySelected}"]`);
+        if (btn) selectMethod(btn);
+      } else {
+        selectedMethod = null;
+      }
+    }
+  } catch (err) {
+    console.warn('[checkout] Supported-methods re-fetch failed on country change:', err.message);
+  }
+
+  document.getElementById('currency-symbol').textContent = currency;
+  renderGifts();
+
+  // A gift the fan already had selected still exists (same ID), just at a
+  // new price — re-select it so selectedGift.price (display only) reflects
+  // the new currency, then refresh the quote for the new totals.
+  if (selectedGift) {
+    const btn = document.querySelector(`.gift-btn[data-id="${selectedGift.id}"]`);
+    if (btn) selectGift(btn);
+  }
+  refreshQuote();
+}
+
+// ── Render payment methods ────────────────────────────────────────────────
+function renderMethods(methods) {
+  const list = document.getElementById('method-list');
+  list.innerHTML = methods.map(m => {
+    const cfg = METHOD_CONFIG[m] || { icon:'💳', name:m, desc:'', needsPhone:false };
+    return `<button class="method-btn" data-method="${m}"
+              data-needs-phone="${cfg.needsPhone}" onclick="selectMethod(this)">
+      <span class="method-icon">${cfg.icon}</span>
+      <div class="method-info">
+        <div class="method-name">${cfg.name}</div>
+        <div class="method-desc">${cfg.desc}</div>
+      </div>
+      <div class="method-check">✓</div>
+    </button>`;
+  }).join('');
+}
+
+// ── Select gift ───────────────────────────────────────────────────────────
+function selectGift(btn) {
+  document.querySelectorAll('.gift-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  selectedGift = {
+    id: btn.dataset.id,
+    price: Number(btn.dataset.price),
+    emoji: btn.dataset.emoji,
+    hex: btn.dataset.hex,
+    animal: btn.dataset.animal,
+    name: btn.dataset.name,
+    image: btn.dataset.image,
+  };
+  document.getElementById('custom-amount').value = '';
+  // Gifts don't support recurring billing in v1 — see setRecurring() notes.
+  if (isRecurring) {
+    document.getElementById('recurring-checkbox').checked = false;
+    setRecurring(false);
+  }
+  document.getElementById('recurring-toggle-label').classList.add('disabled');
+  document.getElementById('recurring-checkbox').disabled = true;
+  refreshQuote();
+  playGiftTapEffect(btn.dataset.id, btn.dataset.hex);
+}
+
+// ── Gift tap micro-interaction: pop the icon, flash the screen, show a
+// combo badge on rapid repeat taps of the same gift ────────────────────────
+function playGiftTapEffect(giftId, hex) {
+  // Icon pop
+  const wrap = document.getElementById(`gift-img-wrap-${giftId}`);
+  if (wrap) {
+    wrap.classList.remove('popped');
+    void wrap.offsetWidth; // restart animation
+    wrap.classList.add('popped');
+  }
+
+  // Screen flash tinted with the gift's color
+  const flash = document.getElementById('gift-screen-flash');
+  if (flash) {
+    flash.style.setProperty('--flash-color', hex);
+    flash.classList.remove('active');
+    void flash.offsetWidth;
+    flash.classList.add('active');
+  }
+
+  // Combo badge for rapid repeat taps on the same gift
+  const now = Date.now();
+  const prev = comboState[giftId];
+  const count = prev && now - prev.lastTap < 1200 ? prev.count + 1 : 1;
+  comboState[giftId] = { count, lastTap: now };
+
+  if (count > 1 && wrap && wrap.parentElement) {
+    const old = wrap.parentElement.querySelector('.gift-combo');
+    if (old) old.remove();
+    const badge = document.createElement('span');
+    badge.className = 'gift-combo';
+    badge.textContent = `×${count}`;
+    wrap.parentElement.appendChild(badge);
+    setTimeout(() => badge.remove(), 700);
+  }
+}
+
+// ── Select method ─────────────────────────────────────────────────────────
+function selectMethod(btn) {
+  document.querySelectorAll('.method-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  selectedMethod = btn.dataset.method;
+
+  const needsPhone = btn.dataset.needsPhone === 'true';
+  document.getElementById('phone-row').classList.toggle('visible', needsPhone);
+
+  const needsCoin = (METHOD_CONFIG[selectedMethod] || {}).needsCoin === true;
+  document.getElementById('coin-row').classList.toggle('visible', needsCoin);
+
+  document.getElementById('card-row').classList.toggle('visible', selectedMethod === 'CARD' && !isRecurring);
+
+  // Recurring is card-only (services/subscriptions.js) — hide the toggle
+  // entirely for every other rail, and reset it if the fan had it checked
+  // and then switched to a rail that can't support it.
+  const recurringRow = document.getElementById('recurring-row');
+  recurringRow.classList.toggle('visible', selectedMethod === 'CARD');
+  if (selectedMethod !== 'CARD' && isRecurring) {
+    document.getElementById('recurring-checkbox').checked = false;
+    setRecurring(false);
+  }
+
+  refreshQuote();
+}
+
+// ── Recurring (monthly) toggle — card rail, custom amount only ───────────
+// Subscriptions don't support gifts in v1 (a fixed recurring animal-gift
+// charge isn't a product decision that's been made yet) — see
+// selectGift()/custom-amount listener below for where a gift pick forces
+// this back off. Toggling it also swaps which card-collection UI is shown:
+// checked → fan will enter card details on Stripe's own hosted Checkout
+// page (redirect), so the inline Stripe Elements card-row is hidden;
+// unchecked → back to the normal inline one-off flow.
+function setRecurring(value) {
+  isRecurring = value;
+  document.getElementById('fan-email-row').classList.toggle('visible', value);
+  document.getElementById('card-row').classList.toggle('visible', selectedMethod === 'CARD' && !value);
+  refreshQuote();
+}
+
+document.getElementById('recurring-checkbox').addEventListener('change', (e) => {
+  setRecurring(e.target.checked);
+});
+
+// ── Initialize Stripe Elements — real card collection, mounted once ──────
+function initStripeElements(publishableKey) {
+  if (!publishableKey) {
+    console.warn('[checkout] No Stripe publishable key returned — CARD payments will show an error if selected.');
+    return;
+  }
+  if (typeof Stripe === 'undefined') {
+    console.warn('[checkout] Stripe.js did not load — CARD payments will show an error if selected.');
+    return;
+  }
+  if (cardElement) return; // already mounted
+
+  stripe = Stripe(publishableKey);
+  const elements = stripe.elements();
+  cardElement = elements.create('card', {
+    style: {
+      base: {
+        color: '#fff',
+        fontSize: '16px',
+        '::placeholder': { color: 'rgba(255,255,255,0.3)' },
+      },
+      invalid: { color: '#FF8080' },
+    },
+  });
+  cardElement.mount('#card-element');
+
+  cardElement.on('change', (event) => {
+    document.getElementById('card-element-error').textContent = event.error ? event.error.message : '';
+  });
+}
+
+// ── Load supported crypto coins into the picker ───────────────────────────
+async function loadCoins() {
+  const select = document.getElementById('coin-select');
+  let coins = FALLBACK_COINS;
+  try {
+    const res = await fetch(`${API}/api/checkout/crypto-currencies`);
+    const data = await res.json();
+    if (data.success && Array.isArray(data.coins) && data.coins.length) {
+      coins = data.coins;
+    }
+  } catch (err) {
+    // keep fallback list — the checkout should still work
+  }
+  select.innerHTML = '<option value="">Choose a coin…</option>' +
+    coins.map(c => `<option value="${c}">${c.toUpperCase()}</option>`).join('');
+}
+
+document.getElementById('coin-select').addEventListener('change', refreshQuote);
+
+// ── Custom amount changed ─────────────────────────────────────────────────
+document.getElementById('custom-amount').addEventListener('input', () => {
+  document.querySelectorAll('.gift-btn').forEach(b => b.classList.remove('selected'));
+  selectedGift = null;
+  document.getElementById('recurring-toggle-label').classList.remove('disabled');
+  document.getElementById('recurring-checkbox').disabled = false;
+  refreshQuote();
+});
+
+// ── Get tip amount (display/enabled-state only — NOT what gets charged) ──
+function getTipAmount() {
+  if (selectedGift) return selectedGift.price;
+  const v = parseFloat(document.getElementById('custom-amount').value);
+  return isNaN(v) || v <= 0 ? null : v;
+}
+
+// ── Build the pricing portion of a /quote or /process-tip request body ───
+// If a gift is selected, sends ONLY giftId. The server (services/giftCatalog.js)
+// computes the real price and ignores any amount a client could send — see
+// schema_gift_catalog_migration.sql for why. selectedGift.price is shown in
+// the UI purely so the fan sees a number before the quote round-trip
+// resolves; it is never sent as the thing that gets charged.
+// For a free-form custom tip (no gift selected), sends `amount` as before.
+function buildPricingPayload() {
+  if (selectedGift) return { giftId: selectedGift.id };
+  const v = parseFloat(document.getElementById('custom-amount').value);
+  if (isNaN(v) || v <= 0) return null;
+  return { amount: String(v) };
+}
+
+// ── Fetch quote & update fee summary ─────────────────────────────────────
+async function refreshQuote() {
+  const amount = getTipAmount();
+  const payBtn = document.getElementById('pay-btn');
+  const payBtnText = document.getElementById('pay-btn-text');
+
+  if (!amount || !selectedMethod) {
+    payBtn.disabled = true;
+    payBtnText.textContent = !amount ? 'Select a gift or enter amount'
+                                     : 'Choose a payment method';
+    document.getElementById('fee-summary').classList.remove('visible');
+    lastQuote = null;
+    return;
+  }
+
+  const needsCoin = (METHOD_CONFIG[selectedMethod] || {}).needsCoin === true;
+  const selectedCoin = document.getElementById('coin-select').value;
+  if (needsCoin && !selectedCoin) {
+    payBtn.disabled = true;
+    payBtnText.textContent = 'Choose a coin';
+    document.getElementById('fee-summary').classList.remove('visible');
+    lastQuote = null;
+    return;
+  }
+
+  const pricing = buildPricingPayload();
+  if (!pricing) {
+    payBtn.disabled = true;
+    payBtnText.textContent = 'Select a gift or enter amount';
+    document.getElementById('fee-summary').classList.remove('visible');
+    lastQuote = null;
+    return;
+  }
+
+  try {
+    const res = await fetch(`${API}/api/checkout/quote`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, paymentMethod: selectedMethod, country: fanCountry, ...pricing }),
+    });
+    const data = await res.json();
+    if (!data.success) throw new Error(data.message);
+
+    lastQuote = data;
+    // fanTipAmount/fanNetworkFee/fanTotalCharge are already in `currency`
+    // (the fan's own currency, resolved from `fanCountry` server-side) —
+    // tipAmount/totalCharge on their own are in the CREATOR's currency, so
+    // using those here would show the wrong number next to the right
+    // currency label whenever the fan's currency differs from the creator's.
+    const fmt = n => `${currency} ${Number(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}`;
+
+    document.getElementById('fee-tip').textContent     = fmt(data.fanTipAmount);
+    document.getElementById('fee-network').textContent = fmt(data.fanNetworkFee);
+    document.getElementById('fee-total').textContent   = fmt(data.fanTotalCharge);
+    document.getElementById('fee-summary').classList.add('visible');
+
+    payBtn.disabled = false;
+    payBtnText.textContent = isRecurring
+      ? `Subscribe — ${fmt(data.fanTotalCharge)}/mo →`
+      : `Send ${fmt(data.fanTotalCharge)} →`;
+
+  } catch(err) {
+    payBtn.disabled = true;
+    payBtnText.textContent = 'Unable to get quote';
+  }
+}
+
+// ── Pay ───────────────────────────────────────────────────────────────────
+// ── Subscribe (monthly) — redirects to Stripe Checkout ───────────────────
+// Unlike the one-off flow above, this doesn't confirm a card client-side at
+// all: services/subscriptions.js creates a Stripe Checkout Session in
+// mode:'subscription' and we just send the fan there. Everything after that
+// (activation, first charge, every charge after) arrives as webhooks — see
+// routes/webhooks.js — and boot() picks it back up via the sub_success
+// redirect param when Stripe sends the fan back here.
+async function submitSubscription(amount) {
+  const payBtn = document.getElementById('pay-btn');
+  const payBtnText = document.getElementById('pay-btn-text');
+  const fanName = document.getElementById('fan-name').value.trim() || 'Anonymous';
+  const fanEmail = document.getElementById('fan-email-input').value.trim();
+  const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+  if (!fanEmail || !EMAIL_RE.test(fanEmail)) {
+    showError('Please enter a valid email — Stripe needs it to bill your subscription and send receipts.');
+    return;
+  }
+
+  hideError();
+  payBtn.disabled = true;
+  payBtnText.textContent = 'Redirecting to secure checkout…';
+
+  // Round-trip back to this exact tip page, with the sub_success/sub_cancel
+  // markers boot() checks for — the same URL the fan is already on, just
+  // stripped of any pre-existing sub_success/sub_cancel so they can't stack.
+  const baseUrl = new URL(window.location.href);
+  baseUrl.searchParams.delete('sub_success');
+  baseUrl.searchParams.delete('sub_cancel');
+  const successUrl = new URL(baseUrl); successUrl.searchParams.set('sub_success', '1');
+  const cancelUrl  = new URL(baseUrl); cancelUrl.searchParams.set('sub_cancel', '1');
+
+  try {
+    const res = await fetch(`${API}/api/subscriptions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username,
+        amount: String(amount),
+        fanEmail,
+        fanName,
+        successUrl: successUrl.toString(),
+        cancelUrl: cancelUrl.toString(),
+      }),
+    });
+    const data = await res.json();
+    if (!data.success) throw new Error(data.message || 'Could not start your subscription.');
+
+    window.location.href = data.checkoutUrl; // → Stripe-hosted Checkout page
+  } catch (err) {
+    showError(err.message);
+    payBtn.disabled = false;
+    payBtnText.textContent = 'Subscribe →';
+  }
+}
+
+document.getElementById('pay-btn').addEventListener('click', async () => {
+  const amount = getTipAmount();
+  if (!amount || !selectedMethod) return;
+
+  if (isRecurring) {
+    return submitSubscription(amount);
+  }
+
+  const payBtn = document.getElementById('pay-btn');
+  const payBtnText = document.getElementById('pay-btn-text');
+  const fanName = document.getElementById('fan-name').value.trim() || 'Anonymous';
+  const phone = document.getElementById('phone-input').value.trim();
+  const needsCoin = (METHOD_CONFIG[selectedMethod] || {}).needsCoin === true;
+  const coin = document.getElementById('coin-select').value;
+
+  if (selectedMethod === 'MOBILE_MONEY' && !phone) {
+    showError('Please enter your mobile money number.');
+    return;
+  }
+  if (needsCoin && !coin) {
+    showError('Please choose which coin you want to pay with.');
+    return;
+  }
+  if (selectedMethod === 'CARD' && !cardElement) {
+    showError('Card payments are not available right now. Please try another payment method.');
+    return;
+  }
+
+  payBtn.disabled = true;
+  payBtnText.textContent = 'Processing…';
+
+  // One stable key per checkout attempt (this button click). The backend
+  // now requires this header on /process-tip — sending the same key on a
+  // retry of this same attempt returns the existing transaction instead of
+  // creating a duplicate one.
+  const idempotencyKey = (crypto.randomUUID && crypto.randomUUID()) ||
+    `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+
+  // Snapshot where the selected gift's avatar sits on screen right now —
+  // the tip-form (and this button along with it) gets hidden once payment
+  // resolves, so this is the last reliable moment to grab its position for
+  // the fly-to-center reveal in showSuccess().
+  if (selectedGift) {
+    const wrap = document.getElementById(`gift-img-wrap-${selectedGift.id}`);
+    if (wrap) selectedGift.rect = wrap.getBoundingClientRect();
+  }
+  hideError();
+
+  const pricing = buildPricingPayload();
+  if (!pricing) {
+    payBtn.disabled = false;
+    payBtnText.textContent = `Send →`;
+    return;
+  }
+
+  try {
+    const body = {
+      username,
+      paymentMethod: selectedMethod,
+      fanName,
+      ...pricing,
+    };
+    if (phone) body.payerPhone = phone;
+    if (needsCoin) body.payCurrency = coin;
+
+    const res = await fetch(`${API}/api/checkout/process-tip`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Idempotency-Key': idempotencyKey,
+      },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json();
+
+    if (!data.success) throw new Error(data.message);
+
+    // If provider returns a redirect URL (Xendit
+    // hosted page) — open it in the same in-app browser so the stream
+    // stays visible above/behind when the user finishes paying and returns.
+    if (data.redirectUrl) {
+      window.location.href = data.redirectUrl;
+      return;
+    }
+
+    // Crypto — fan still has to actually send the coins to the deposit
+    // address. Show that instead of the instant confetti success state;
+    // the creator's dashboard updates once the webhook confirms on-chain.
+    if (data.payAddress) {
+      showCryptoPay({
+        payAddress:  data.payAddress,
+        payAmount:   data.payAmount,
+        payCurrency: data.payCurrency,
+        networkFee:  data.networkFee,
+        currency,
+        username,
+      });
+      return;
+    }
+
+    // Stripe card — this is a real charge: confirm the PaymentIntent
+    // client-side with the card the fan just entered into the Stripe
+    // Element. Nothing is shown as successful until Stripe itself confirms
+    // it (this also transparently handles 3D Secure/SCA challenges — Stripe
+    // pops up its own verification UI as part of confirmCardPayment).
+    if (data.clientSecret) {
+      if (!stripe || !cardElement) {
+        throw new Error('Card payment could not be completed — please refresh and try again.');
+      }
+
+      const result = await stripe.confirmCardPayment(data.clientSecret, {
+        payment_method: {
+          card: cardElement,
+          billing_details: { name: fanName },
+        },
+      });
+
+      if (result.error) {
+        throw new Error(result.error.message || 'Your card was declined.');
+      }
+
+      const pi = result.paymentIntent;
+      const confirmedStatus = pi && pi.status === 'succeeded' ? 'success' : 'pending';
+
+      showSuccess({
+        fanName,
+        amount: data.tipAmount || amount,
+        currency,
+        emoji: selectedGift ? selectedGift.emoji : '🎉',
+        status: confirmedStatus,
+        username,
+      });
+      return;
+    }
+
+    // Any other synchronous-success payment method (e.g. a provider that
+    // confirms instantly server-side with nothing left for the frontend to do).
+    showSuccess({
+      fanName,
+      amount: data.tipAmount || amount,
+      currency,
+      emoji: selectedGift ? selectedGift.emoji : '🎉',
+      status: data.status,
+      username,
+    });
+
+  } catch(err) {
+    showError(err.message || 'Payment failed. Please try again.');
+    payBtn.disabled = false;
+    payBtnText.textContent = `Send →`;
+  }
+});
+
+// ── Show crypto deposit screen ─────────────────────────────────────────────
+function showCryptoPay({ payAddress, payAmount, payCurrency, networkFee, currency, username }) {
+  document.getElementById('tip-form').style.display = 'none';
+  document.getElementById('crypto-pay-state').style.display = 'block';
+
+  document.getElementById('crypto-pay-amount').textContent =
+    `${payAmount} ${(payCurrency || '').toUpperCase()}`;
+  document.getElementById('crypto-pay-fee-note').textContent =
+    `Includes the ${payCurrency ? payCurrency.toUpperCase() : 'network'} processing fee (${networkFee} ${currency}) — the creator gets the full tip.`;
+  document.getElementById('crypto-pay-address').textContent = payAddress;
+  document.getElementById('crypto-pay-username').textContent = username;
+
+  document.getElementById('crypto-copy-btn').onclick = () => {
+    navigator.clipboard?.writeText(payAddress);
+    const btn = document.getElementById('crypto-copy-btn');
+    const original = btn.textContent;
+    btn.textContent = 'Copied!';
+    setTimeout(() => { btn.textContent = original; }, 1500);
+  };
+}
+
+// ── Show success ──────────────────────────────────────────────────────────
+// ── Recurring subscription confirmation — reuses the same success-state
+// screen as a one-off tip, with copy that matches what actually happened
+// (a monthly plan started, not a single tip) and no gift-reveal animation
+// (subscriptions are custom-amount only, see toggleRecurring() below). ─────
+function showSubscriptionSuccess(forUsername) {
+  showLoading(false);
+  document.getElementById('tip-form').style.display = 'none';
+  document.getElementById('success-state').style.display = 'block';
+  document.getElementById('success-emoji').textContent = '💛';
+  document.getElementById('success-title').textContent = "You're in!";
+  document.getElementById('success-amount').textContent = '';
+  document.getElementById('success-sub').textContent =
+    `Thanks for supporting @${forUsername} every month! You'll get a receipt by email after each charge — cancel anytime from that email.`;
+  launchConfetti('💛');
+}
+
+function showSuccess({ fanName, amount, currency, emoji, status, username }) {
+  document.getElementById('tip-form').style.display = 'none';
+  document.getElementById('success-state').style.display = 'block';
+
+  document.getElementById('success-emoji').textContent = emoji;
+  document.getElementById('success-title').textContent =
+    status === 'success' ? '🎉 Tip confirmed!' : '⏳ Tip on its way!';
+  document.getElementById('success-amount').textContent =
+    `${currency} ${Number(amount).toLocaleString()}`;
+  document.getElementById('success-sub').textContent =
+    status === 'success'
+      ? `Thanks ${fanName}! @${username} just got your ${emoji} — your name will show on stream!`
+      : `Thanks ${fanName}! Your tip is being processed. @${username} will be notified once it confirms.`;
+
+  launchConfetti(emoji);
+
+  // If this send was an actual animal gift (not a custom amount) and we
+  // managed to snapshot its on-screen position, play the big fly-to-center
+  // reveal with the real photo. Falls back silently to just confetti for
+  // custom amounts or if the rect capture failed for any reason.
+  if (selectedGift && selectedGift.rect && selectedGift.image) {
+    playGiftSentReveal(selectedGift, selectedGift.rect);
+  }
+}
+
+// ── Gift-sent reveal: real animal photo flies from the tapped card to
+// center screen and lands in a big glowing reveal, then fades out ─────────
+function playGiftSentReveal(gift, startRect) {
+  const layer = getOrCreateFlyLayer();
+  const cardSize = startRect.width || 64;
+  const startX = startRect.left + cardSize / 2;
+  const startY = startRect.top + cardSize / 2;
+  const cx = window.innerWidth / 2;
+  const cy = window.innerHeight * 0.38;
+
+  const tier = giftTier(gift.id);
+  const revealSize = tier <= 3 ? 130 : tier <= 6 ? 160 : tier <= 8 ? 190 : 220;
+  const travelScale = revealSize / cardSize;
+
+  // Second screen-flash pulse for high-tier gifts, layered on top of the
+  // existing tap flash that playGiftTapEffect already fires.
+  const flash2 = document.getElementById('gift-screen-flash-2');
+  if (flash2 && tier >= 9) {
+    flash2.style.setProperty('--flash-color-2', gift.hex);
+    flash2.classList.remove('active');
+    void flash2.offsetWidth;
+    flash2.classList.add('active');
+  }
+
+  // Launch shockwave rings at the card's last known position
+  [0, 1].forEach(i => {
+    const ring = document.createElement('div');
+    ring.className = 'gift-launch-ring';
+    ring.style.cssText = `left:${startX}px;top:${startY}px;width:${cardSize}px;height:${cardSize}px;
+      margin-left:${-cardSize / 2}px;margin-top:${-cardSize / 2}px;border:2px solid ${gift.hex};
+      transition-delay:${i * 0.1}s;`;
+    layer.appendChild(ring);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      ring.style.transform = `scale(${5 + i})`;
+      ring.style.opacity = '0';
+    }));
+    setTimeout(() => ring.remove(), 700);
+  });
+
+  // Traveling image — the real photo, not an emoji
+  const travel = document.createElement('img');
+  travel.src = gift.image;
+  travel.className = 'gift-travel-img';
+  travel.style.cssText = `left:${startX}px;top:${startY}px;width:${cardSize}px;height:${cardSize}px;
+    margin-left:${-cardSize / 2}px;margin-top:${-cardSize / 2}px;`;
+  layer.appendChild(travel);
+
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    travel.style.transform = `translate(${cx - startX}px, ${cy - startY}px) scale(${travelScale})`;
+  }));
+
+  setTimeout(() => {
+    travel.style.opacity = '0';
+    showGiftReveal(gift, cx, cy, revealSize, tier);
+    setTimeout(() => travel.remove(), 250);
+  }, 550);
+}
+
+function showGiftReveal(gift, cx, cy, revealSize, tier) {
+  const layer = getOrCreateFlyLayer();
+  const reveal = document.createElement('div');
+  reveal.className = 'gift-reveal show';
+  reveal.style.cssText = `left:${cx}px;top:${cy}px;margin-left:${-revealSize / 2 - 40}px;margin-top:${-revealSize / 2 - 20}px;`;
+
+  reveal.innerHTML = `
+    <p class="reveal-animal-name" style="color:${gift.hex}">${gift.animal || ''}</p>
+    <div class="reveal-photo-wrap" style="width:${revealSize}px;height:${revealSize}px;">
+      <div class="reveal-halo" style="inset:-18px;background:radial-gradient(circle, transparent 50%, ${gift.hex}55 70%, transparent 90%);"></div>
+      <div class="reveal-ring" style="inset:-3px;background:conic-gradient(from 0deg, transparent 0%, ${gift.hex} 40%, #fff 50%, transparent 65%);"></div>
+      <img class="reveal-photo" src="${gift.image}" alt="${gift.animal || ''}">
+    </div>
+    <p class="reveal-gift-title">${gift.name || ''}</p>
+    <div class="reveal-gift-price" style="color:${gift.hex}"><span>${gift.emoji || '🎁'}</span><span>${Number(gift.price).toLocaleString()}</span></div>
+  `;
+  layer.appendChild(reveal);
+
+  // Orbiting sparkles around the reveal photo
+  const wrap = reveal.querySelector('.reveal-photo-wrap');
+  const orbitR = revealSize / 2 + 28;
+  for (let i = 0; i < 6; i++) {
+    const size = i % 2 === 0 ? 6 : 4;
+    const s = document.createElement('div');
+    s.className = 'reveal-sparkle';
+    s.style.cssText = `width:${size}px;height:${size}px;background:${gift.hex};box-shadow:0 0 ${size * 2}px ${gift.hex};
+      top:${revealSize / 2 - size / 2}px;left:${revealSize / 2 - size / 2}px;`;
+    wrap.appendChild(s);
+    animateOrbit(s, (i / 6) * Math.PI * 2, orbitR, 2.4 + (i % 3) * 0.6);
+  }
+
+  // Burst particles fired from the reveal photo's center — more for higher tiers
+  const numBurst = tier <= 3 ? 18 : tier <= 6 ? 26 : 36;
+  const centerX = cx;
+  const centerY = cy - revealSize / 2 - 20 + revealSize / 2 + 32;
+  for (let i = 0; i < numBurst; i++) {
+    const angle = (i / numBurst) * Math.PI * 2 + Math.random() * 0.3;
+    const dist = 110 + Math.random() * 180;
+    const isWhite = Math.random() > 0.65;
+    const size = isWhite ? 4 : 6 + Math.random() * 6;
+    const color = isWhite ? '#ffffff' : gift.hex;
+    const dur = 550 + Math.random() * 250;
+
+    const p = document.createElement('div');
+    p.className = 'gift-particle';
+    p.style.cssText = `width:${size}px;height:${size}px;background:${color};box-shadow:0 0 8px ${color};
+      left:${centerX}px;top:${centerY}px;opacity:1;transition:transform ${dur}ms ease-out, opacity ${dur}ms ease-out;`;
+    layer.appendChild(p);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      p.style.transform = `translate(${Math.cos(angle) * dist}px, ${Math.sin(angle) * dist}px) scale(0.2)`;
+      p.style.opacity = '0';
+    }));
+    setTimeout(() => p.remove(), dur + 50);
+  }
+
+  // Hold, then fade the reveal out
+  setTimeout(() => {
+    reveal.classList.remove('show');
+    reveal.classList.add('hide');
+    setTimeout(() => reveal.remove(), 400);
+  }, 550 + 2400);
+}
+
+function animateOrbit(el, startAngle, radius, duration) {
+  const start = performance.now();
+  function frame(now) {
+    const t = ((now - start) / 1000 / duration) % 1;
+    const a = startAngle + t * Math.PI * 2;
+    el.style.transform = `translate(${Math.cos(a) * radius}px, ${Math.sin(a) * radius}px)`;
+    if (document.body.contains(el)) requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+
+// Tier bucket derived from the gift's numeric id (gift-1 → 1, gift-10 → 10),
+// mirrors the same tiering used for reveal size / particle count / flash.
+function giftTier(giftId) {
+  const n = parseInt(String(giftId).replace(/[^0-9]/g, ''), 10);
+  return Number.isNaN(n) ? 1 : n;
+}
+
+function getOrCreateFlyLayer() {
+  let layer = document.getElementById('gift-fly-layer');
+  if (!layer) {
+    layer = document.createElement('div');
+    layer.id = 'gift-fly-layer';
+    layer.className = 'gift-fly-layer';
+    document.body.appendChild(layer);
+  }
+  return layer;
+}
+
+// ── Confetti burst ────────────────────────────────────────────────────────
+function launchConfetti(emoji) {
+  const container = document.getElementById('confetti');
+  const emojis = [emoji, '✨', '🌟', '💫', '🎊', '🎉'];
+  for (let i = 0; i < 28; i++) {
+    const el = document.createElement('span');
+    el.className = 'particle';
+    el.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+    el.style.left = Math.random() * 100 + 'vw';
+    el.style.top = '-30px';
+    el.style.animationDuration = (1.2 + Math.random() * 1.8) + 's';
+    el.style.animationDelay = (Math.random() * 0.6) + 's';
+    el.style.fontSize = (1 + Math.random() * 1.2) + 'rem';
+    container.appendChild(el);
+    el.addEventListener('animationend', () => el.remove());
+  }
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────
+function showLoading(v) {
+  document.getElementById('loading-state').style.display = v ? 'block' : 'none';
+  document.getElementById('tip-form').style.display = v ? 'none' : 'block';
+}
+
+function showError(msg) {
+  const el = document.getElementById('error-banner');
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+
+function hideError() {
+  document.getElementById('error-banner').style.display = 'none';
+}
+
+boot();
+</script>
+</body>
+</html>

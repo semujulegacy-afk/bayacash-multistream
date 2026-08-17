@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
+<title>BayaCash Exclusive Gifts</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.24.7/babel.min.js"></script>
+
+<script type="importmap">
+{
+  "imports": {
+    "react": "https://esm.sh/react@18",
+    "react-dom": "https://esm.sh/react-dom@18",
+    "react-dom/client": "https://esm.sh/react-dom@18/client",
+    "framer-motion": "https://esm.sh/framer-motion@11?deps=react@18,react-dom@18"
+  }
+}
+</script>
+
+<style>
+  * { box-sizing: border-box; }
+  body {
+    background-color: #000;
+    color: #fff;
+    font-family: 'Inter', sans-serif;
+    overflow-x: hidden;
+    margin: 0;
+  }
+  .text-muted-gold { color: #a0850a; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="module">
+  const cache = {};
+
+  function resolvePath(fromPath, relImport) {
+    const baseParts = fromPath.split('/').slice(0, -1);
+    const relParts = relImport.split('/');
+    for (const part of relParts) {
+      if (part === '.' || part === '') continue;
+      if (part === '..') baseParts.pop();
+      else baseParts.push(part);
+    }
+    return baseParts.join('/');
+  }
+
+  async function fetchSource(path) {
+    const candidates = [path, path + '.tsx', path + '.ts'];
+    for (const candidate of candidates) {
+      const res = await fetch(candidate);
+      if (res.ok) return { text: await res.text(), realPath: candidate };
+    }
+    throw new Error('Could not fetch module: ' + path);
+  }
+
+  async function loadModule(path) {
+    if (cache[path]) return cache[path];
+
+    const { text: rawSrc, realPath } = await fetchSource(path);
+    let src = rawSrc;
+
+    const importRegex = /from\s+['"](\.[^'"]+)['"]/g;
+    const relImports = [...src.matchAll(importRegex)].map(m => m[1]);
+    const uniqueRelImports = [...new Set(relImports)];
+
+    for (const rel of uniqueRelImports) {
+      const resolved = resolvePath(realPath, rel);
+      const blobUrl = await loadModule(resolved);
+      src = src.split(`'${rel}'`).join(`'${blobUrl}'`).split(`"${rel}"`).join(`"${blobUrl}"`);
+    }
+
+    const filename = realPath.split('/').pop();
+    const { code } = Babel.transform(src, {
+      presets: [
+        ['react', { runtime: 'classic' }],
+        ['typescript', { isTSX: filename.endsWith('.tsx'), allExtensions: true }],
+      ],
+      filename,
+    });
+
+    const finalCode = `import React from 'react';\n${code}`;
+    const blob = new Blob([finalCode], { type: 'application/javascript' });
+    const url = URL.createObjectURL(blob);
+    cache[path] = url;
+    return url;
+  }
+
+  async function boot() {
+    const appUrl = await loadModule('/gifts-app/src/App');
+    const { default: App } = await import(appUrl);
+    const { createRoot } = await import('react-dom/client');
+    const React = await import('react');
+    createRoot(document.getElementById('root')).render(React.createElement(App));
+  }
+
+  boot().catch(err => {
+    document.getElementById('root').innerHTML =
+      '<pre style="color:#f66;padding:20px;white-space:pre-wrap;">' + err.stack + '</pre>';
+    console.error(err);
+  });
+</script>
+</body>
+</html>

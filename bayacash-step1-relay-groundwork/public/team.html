@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#F4F1E8">
+<title>Team access — BayaCash</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap');
+
+  :root{
+    --paper:#F4F1E8;
+    --ink:#1C1B17;
+    --ink-soft:#5B5848;
+    --line:#D8D2BE;
+    --line-strong:#1C1B17;
+    --stamp:#1C5E4A;
+    --stamp-soft:#E3EEE8;
+    --alert:#9C3B2E;
+    --alert-soft:#F4E3DF;
+    --card:#FFFFFF;
+  }
+
+  *{box-sizing:border-box;margin:0;padding:0;}
+
+  body{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Inter',sans-serif;
+    min-height:100vh;
+    padding:32px 16px;
+  }
+
+  .center-wrap{
+    min-height:calc(100vh - 64px);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+
+  .sheet{ width:100%; max-width:420px; }
+
+  .wide-sheet{ width:100%; max-width:820px; margin:0 auto; }
+
+  .wordmark{
+    font-family:'Space Grotesk',sans-serif;
+    font-weight:700;
+    font-size:1.5rem;
+    letter-spacing:-0.02em;
+    text-align:center;
+    margin-bottom:6px;
+  }
+
+  .wordmark span{color:var(--stamp);}
+
+  .tagline{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:0.75rem;
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+    color:var(--ink-soft);
+    text-align:center;
+    margin-bottom:32px;
+  }
+
+  .card{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:2px;
+    padding:28px 24px;
+    position:relative;
+    margin-bottom:20px;
+  }
+
+  .card::before{
+    content:"";
+    position:absolute;
+    left:0; top:18px; bottom:18px;
+    width:3px;
+    background:var(--stamp);
+  }
+
+  h1{
+    font-family:'Space Grotesk',sans-serif;
+    font-weight:700;
+    font-size:1.3rem;
+    margin-bottom:4px;
+  }
+
+  h2{
+    font-family:'Space Grotesk',sans-serif;
+    font-weight:700;
+    font-size:1.05rem;
+    margin-bottom:14px;
+  }
+
+  .sub{ font-size:0.85rem; color:var(--ink-soft); margin-bottom:24px; }
+
+  label{
+    display:block;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:0.7rem;
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+    color:var(--ink-soft);
+    margin-bottom:6px;
+  }
+
+  .field{ margin-bottom:16px; }
+
+  input, textarea{
+    width:100%;
+    border:1px solid var(--line);
+    border-radius:2px;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Inter',sans-serif;
+    font-size:0.95rem;
+    padding:11px 12px;
+    outline:none;
+    transition:border-color .15s;
+  }
+
+  textarea{ resize:vertical; min-height:64px; }
+
+  input:focus, textarea:focus{ border-color:var(--stamp); }
+
+  .row-link{ text-align:right; margin:-8px 0 20px; }
+
+  .row-link a, .foot a{
+    font-size:0.78rem;
+    color:var(--ink-soft);
+    text-decoration:none;
+    border-bottom:1px dotted var(--ink-soft);
+    cursor:pointer;
+    background:none;
+    border-top:none; border-left:none; border-right:none;
+  }
+
+  .row-link a:hover, .foot a:hover{ color:var(--stamp); border-color:var(--stamp); }
+
+  button{
+    width:100%;
+    background:var(--ink);
+    color:var(--paper);
+    border:none;
+    border-radius:2px;
+    font-family:'Space Grotesk',sans-serif;
+    font-weight:700;
+    font-size:0.95rem;
+    padding:13px;
+    cursor:pointer;
+    transition:background .15s;
+  }
+
+  button:hover{ background:var(--stamp); }
+  button:disabled{ opacity:0.5; cursor:default; }
+
+  button.btn-ghost{
+    width:auto;
+    background:transparent;
+    color:var(--ink);
+    border:1px solid var(--line);
+    font-family:'Inter',sans-serif;
+    font-weight:600;
+    font-size:0.82rem;
+    padding:8px 14px;
+  }
+
+  button.btn-ghost:hover{ background:var(--stamp-soft); color:var(--stamp); border-color:var(--stamp); }
+
+  .msg{
+    font-size:0.82rem;
+    padding:10px 12px;
+    border-radius:2px;
+    margin-bottom:16px;
+    display:none;
+  }
+
+  .msg.error{ display:block; background:var(--alert-soft); color:var(--alert); border:1px solid var(--alert); }
+  .msg.ok{ display:block; background:var(--stamp-soft); color:var(--stamp); border:1px solid var(--stamp); }
+
+  .foot{ text-align:center; margin-top:20px; font-size:0.85rem; color:var(--ink-soft); }
+
+  .step-note{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:0.72rem;
+    color:var(--ink-soft);
+    margin-bottom:16px;
+    line-height:1.5;
+  }
+
+  /* ── Team view (post-login) ───────────────────────────────────── */
+  .topbar{
+    display:flex; align-items:center; justify-content:space-between;
+    margin-bottom:24px; flex-wrap:wrap; gap:10px;
+  }
+
+  .role-pill{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:0.7rem;
+    text-transform:uppercase;
+    letter-spacing:0.06em;
+    background:var(--stamp-soft);
+    color:var(--stamp);
+    border:1px solid var(--stamp);
+    border-radius:2px;
+    padding:3px 8px;
+    display:inline-block;
+    margin-left:8px;
+  }
+
+  .metrics-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit, minmax(140px, 1fr));
+    gap:12px;
+    margin-bottom:6px;
+  }
+
+  .metric{
+    border:1px solid var(--line);
+    border-radius:2px;
+    padding:14px;
+    background:var(--paper);
+  }
+
+  .metric .label{ margin-bottom:6px; }
+
+  .metric .value{
+    font-family:'Space Grotesk',sans-serif;
+    font-weight:700;
+    font-size:1.25rem;
+  }
+
+  ul.entry-list{ list-style:none; }
+
+  .entry{
+    display:flex;
+    justify-content:space-between;
+    gap:10px;
+    padding:10px 0;
+    border-bottom:1px solid var(--line);
+    font-size:0.88rem;
+  }
+
+  .entry:last-child{ border-bottom:none; }
+
+  .entry-time{ font-size:0.72rem; color:var(--ink-soft); }
+
+  .entry-amt{ font-family:'IBM Plex Mono',monospace; font-weight:500; white-space:nowrap; }
+
+  .empty-state{ color:var(--ink-soft); font-size:0.85rem; padding:10px 0; }
+
+  .dispute-item{ border-bottom:1px solid var(--line); padding:12px 0; }
+  .dispute-item:last-child{ border-bottom:none; }
+
+  .dispute-item .dtop{ display:flex; justify-content:space-between; font-size:0.88rem; margin-bottom:8px; }
+
+  .respond-row{ display:flex; gap:8px; margin-top:8px; }
+  .respond-row textarea{ flex:1; }
+  .respond-row button{ width:auto; padding:0 16px; }
+
+  #loading-note{ text-align:center; color:var(--ink-soft); font-size:0.85rem; padding:40px 0; }
+
+  .hidden{ display:none !important; }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════ Accept-invite / login screen ═══════════════ -->
+<div id="auth-screen" class="center-wrap">
+  <div class="sheet">
+    <div class="wordmark">Baya<span>Cash</span></div>
+    <div class="tagline">Team Access</div>
+
+    <!-- ── Accept-invite form (shown when the URL carries ?team_invite=...) ── -->
+    <div class="card hidden" id="accept-card">
+      <h1>Accept your invite</h1>
+      <div class="sub" id="accept-sub">You've been invited to help manage a creator's account.</div>
+
+      <div id="accept-msg" class="msg"></div>
+
+      <form id="accept-form">
+        <div class="field">
+          <label for="accept-email">Email</label>
+          <input type="email" id="accept-email" autocomplete="email" required>
+        </div>
+        <div class="field">
+          <label for="accept-password">Choose a password</label>
+          <input type="password" id="accept-password" autocomplete="new-password" minlength="8" required>
+        </div>
+        <div class="field">
+          <label for="accept-password2">Confirm password</label>
+          <input type="password" id="accept-password2" autocomplete="new-password" minlength="8" required>
+        </div>
+        <button type="submit" id="accept-submit-btn">Accept invite &amp; log in</button>
+      </form>
+    </div>
+
+    <!-- ── Log-in form (shown for a returning team member with no invite link) ── -->
+    <div class="card hidden" id="login-card">
+      <h1>Team member log in</h1>
+      <div class="sub">Enter the creator account you support, your email, and your password.</div>
+
+      <div id="login-msg" class="msg"></div>
+
+      <form id="login-form">
+        <div class="field">
+          <label for="login-creator">Creator username</label>
+          <input type="text" id="login-creator" autocomplete="off" required>
+        </div>
+        <div class="field">
+          <label for="login-email">Email</label>
+          <input type="email" id="login-email" autocomplete="email" required>
+        </div>
+        <div class="field">
+          <label for="login-password">Password</label>
+          <input type="password" id="login-password" autocomplete="current-password" required>
+        </div>
+        <button type="submit" id="login-submit-btn">Log in</button>
+      </form>
+    </div>
+
+    <div class="foot">Not a team member? <a href="/login.html">Creator log in</a></div>
+  </div>
+</div>
+
+<!-- ═══════════════ Team view (post-login) ═══════════════ -->
+<div id="team-screen" class="wide-sheet hidden">
+  <div class="topbar">
+    <div>
+      <div class="wordmark" style="text-align:left;margin-bottom:2px;">Baya<span>Cash</span></div>
+      <div style="font-size:0.85rem;color:var(--ink-soft);">
+        Supporting <strong id="team-creator-name">—</strong>
+        <span class="role-pill" id="team-role-pill">—</span>
+      </div>
+    </div>
+    <button class="btn-ghost" id="logout-btn" type="button">Log out</button>
+  </div>
+
+  <div id="team-msg" class="msg"></div>
+  <div id="loading-note">Loading your scoped view…</div>
+
+  <div id="team-content" class="hidden">
+    <div class="card" id="analytics-card">
+      <h2>Analytics (last 30 days)</h2>
+      <div class="metrics-grid" id="metrics-grid"></div>
+    </div>
+
+    <div class="card" id="transactions-card">
+      <h2>Recent transactions</h2>
+      <ul class="entry-list" id="transactions-list"><li class="empty-state">Loading…</li></ul>
+    </div>
+
+    <div class="card" id="disputes-card">
+      <h2>Disputes</h2>
+      <div id="disputes-list"><div class="empty-state">Loading…</div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = window.location.origin;
+const TEAM_TOKEN_KEY = 'baya_team_token';
+const TEAM_ROLE_KEY = 'baya_team_role';
+const TEAM_CREATOR_KEY = 'baya_team_creator';
+
+function showMsg(boxId, text, type){
+  const box = document.getElementById(boxId);
+  box.textContent = text;
+  box.className = 'msg ' + type;
+}
+function hideMsg(boxId){
+  const box = document.getElementById(boxId);
+  box.className = 'msg';
+  box.textContent = '';
+}
+function show(id){ document.getElementById(id).classList.remove('hidden'); }
+function hide(id){ document.getElementById(id).classList.add('hidden'); }
+
+async function teamApi(path, opts = {}){
+  const token = localStorage.getItem(TEAM_TOKEN_KEY);
+  const res = await fetch(API + path, {
+    ...opts,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { 'Authorization': 'Bearer ' + token } : {}),
+      ...(opts.headers || {}),
+    },
+  });
+  let data = null;
+  try { data = await res.json(); } catch (e) {}
+  if (res.status === 401 || res.status === 403) {
+    localStorage.removeItem(TEAM_TOKEN_KEY);
+    localStorage.removeItem(TEAM_ROLE_KEY);
+    localStorage.removeItem(TEAM_CREATOR_KEY);
+    throw new Error((data && data.message) || 'Session expired — please log in again.');
+  }
+  if (!res.ok || (data && data.success === false)) {
+    throw new Error((data && data.message) || `Request failed (${res.status})`);
+  }
+  return data;
+}
+
+// ═══════════════ Entry point ═══════════════
+
+const params = new URLSearchParams(window.location.search);
+const inviteToken = params.get('team_invite');
+const inviteCreator = params.get('creator');
+
+if (localStorage.getItem(TEAM_TOKEN_KEY)) {
+  // Already logged in as a team member — go straight to the scoped view,
+  // even if an (unrelated) invite link happens to also be in the URL.
+  hide('auth-screen');
+  show('team-screen');
+  loadTeamView();
+} else if (inviteToken && inviteCreator) {
+  // Fresh invite link, e.g. /team.html?team_invite=<token>&creator=<username>
+  // (this is exactly the acceptUrl built in routes/team.js POST /invite).
+  document.getElementById('accept-sub').textContent =
+    `You've been invited to help manage @${inviteCreator}'s BayaCash account.`;
+  show('accept-card');
+} else {
+  show('login-card');
+}
+
+// ═══════════════ Accept invite ═══════════════
+
+document.getElementById('accept-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  hideMsg('accept-msg');
+
+  const email = document.getElementById('accept-email').value.trim();
+  const password = document.getElementById('accept-password').value;
+  const password2 = document.getElementById('accept-password2').value;
+  const btn = document.getElementById('accept-submit-btn');
+
+  if (password !== password2) {
+    showMsg('accept-msg', 'Passwords do not match.', 'error');
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = 'Accepting…';
+  try {
+    // Step 1: accept the invite — sets the team member's password.
+    await teamApi('/api/team/accept-invite', {
+      method: 'POST',
+      body: JSON.stringify({ email, creatorUsername: inviteCreator, token: inviteToken, password }),
+    });
+
+    // Step 2: immediately log in with the credentials just set, so the
+    // person lands in their scoped view instead of a second form.
+    const loginData = await teamApi('/api/team/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, creatorUsername: inviteCreator, password }),
+    });
+
+    localStorage.setItem(TEAM_TOKEN_KEY, loginData.token);
+    localStorage.setItem(TEAM_ROLE_KEY, loginData.role);
+    localStorage.setItem(TEAM_CREATOR_KEY, loginData.creatorUsername);
+
+    hide('auth-screen');
+    show('team-screen');
+    loadTeamView();
+  } catch (err) {
+    showMsg('accept-msg', err.message, 'error');
+    btn.disabled = false;
+    btn.textContent = 'Accept invite & log in';
+  }
+});
+
+// ═══════════════ Log in (no invite link) ═══════════════
+
+document.getElementById('login-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  hideMsg('login-msg');
+
+  const creatorUsername = document.getElementById('login-creator').value.trim();
+  const email = document.getElementById('login-email').value.trim();
+  const password = document.getElementById('login-password').value;
+  const btn = document.getElementById('login-submit-btn');
+
+  btn.disabled = true;
+  btn.textContent = 'Logging in…';
+  try {
+    const data = await teamApi('/api/team/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, creatorUsername, password }),
+    });
+    localStorage.setItem(TEAM_TOKEN_KEY, data.token);
+    localStorage.setItem(TEAM_ROLE_KEY, data.role);
+    localStorage.setItem(TEAM_CREATOR_KEY, data.creatorUsername);
+
+    hide('auth-screen');
+    show('team-screen');
+    loadTeamView();
+  } catch (err) {
+    showMsg('login-msg', err.message, 'error');
+    btn.disabled = false;
+    btn.textContent = 'Log in';
+  }
+});
+
+// ═══════════════ Scoped team view ═══════════════
+
+document.getElementById('logout-btn').addEventListener('click', () => {
+  localStorage.removeItem(TEAM_TOKEN_KEY);
+  localStorage.removeItem(TEAM_ROLE_KEY);
+  localStorage.removeItem(TEAM_CREATOR_KEY);
+  window.location.href = '/team.html';
+});
+
+async function loadTeamView(){
+  hideMsg('team-msg');
+  try {
+    const me = await teamApi('/api/team/me');
+    const permissions = me.teamMember.permissions || [];
+
+    document.getElementById('team-creator-name').textContent = '@' + me.teamMember.creatorUsername;
+    document.getElementById('team-role-pill').textContent = me.teamMember.role;
+
+    document.getElementById('loading-note').classList.add('hidden');
+    show('team-content');
+
+    if (permissions.includes('view_analytics')) {
+      loadAnalytics();
+    } else {
+      hide('analytics-card');
+    }
+
+    if (permissions.includes('view_transactions')) {
+      loadTransactions();
+    } else {
+      hide('transactions-card');
+    }
+
+    if (permissions.includes('view_disputes')) {
+      loadDisputes(permissions.includes('respond_disputes'));
+    } else {
+      hide('disputes-card');
+    }
+  } catch (err) {
+    document.getElementById('loading-note').classList.add('hidden');
+    showMsg('team-msg', err.message, 'error');
+    if (/expired|log in/i.test(err.message)) {
+      setTimeout(() => { window.location.href = '/team.html'; }, 1500);
+    }
+  }
+}
+
+async function loadAnalytics(){
+  const grid = document.getElementById('metrics-grid');
+  try {
+    const data = await teamApi('/api/team/analytics?days=30');
+    const s = (data.metrics && data.metrics.summary) || {};
+    const cards = [
+      ['Tips received', s.tipCount ?? '—'],
+      ['Creator earned', s.totalEarned != null ? Number(s.totalEarned).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}) : '—'],
+      ['Avg. tip', s.averageTip != null ? Number(s.averageTip).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}) : '—'],
+      ['Unique supporters', s.uniqueSupporters ?? '—'],
+    ];
+    grid.innerHTML = cards.map(([label, value]) =>
+      `<div class="metric"><div class="label">${label}</div><div class="value">${value}</div></div>`
+    ).join('');
+  } catch (err) {
+    grid.innerHTML = `<div class="empty-state">Could not load analytics: ${err.message}</div>`;
+  }
+}
+
+async function loadTransactions(){
+  const list = document.getElementById('transactions-list');
+  try {
+    const data = await teamApi('/api/team/transactions?limit=50');
+    const tx = data.transactions || [];
+    if (!tx.length) {
+      list.innerHTML = '<li class="empty-state">No transactions yet.</li>';
+      return;
+    }
+    list.innerHTML = tx.slice(0, 20).map(t => {
+      const date = new Date(t.timestamp).toLocaleDateString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+      const amt = t.type === 'withdrawal' ? t.withdrawAmount : (t.tipAmount ?? t.creatorReceives);
+      return `<li class="entry"><span>${t.type || 'tip'} — ${t.status || ''}<br><span class="entry-time">${date}</span></span>` +
+             `<span class="entry-amt">${Number(amt ?? 0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})} ${t.currency || ''}</span></li>`;
+    }).join('');
+  } catch (err) {
+    list.innerHTML = `<li class="empty-state">Could not load transactions: ${err.message}</li>`;
+  }
+}
+
+async function loadDisputes(canRespond){
+  const container = document.getElementById('disputes-list');
+  try {
+    const data = await teamApi('/api/team/disputes');
+    const disputes = data.disputes || [];
+    if (!disputes.length) {
+      container.innerHTML = '<div class="empty-state">No disputes.</div>';
+      return;
+    }
+    container.innerHTML = disputes.map(d => `
+      <div class="dispute-item" data-id="${d.id}">
+        <div class="dtop"><span>#${d.id} — ${d.status}<br><span class="entry-time">${d.openedAt ? new Date(d.openedAt).toLocaleDateString(undefined,{month:'short',day:'numeric'}) : ''}</span></span><span class="entry-amt">${Number(d.amountAtRisk ?? 0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})} ${d.currency || ''}</span></div>
+        ${canRespond ? `
+          <div class="respond-row">
+            <textarea placeholder="Respond to this dispute…" class="respond-input"></textarea>
+            <button type="button" class="btn-ghost respond-btn">Send</button>
+          </div>
+        ` : ''}
+      </div>
+    `).join('');
+
+    if (canRespond) {
+      container.querySelectorAll('.respond-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const item = btn.closest('.dispute-item');
+          const id = item.dataset.id;
+          const textarea = item.querySelector('.respond-input');
+          const note = textarea.value.trim();
+          if (!note) return;
+          btn.disabled = true;
+          try {
+            await teamApi(`/api/team/disputes/${encodeURIComponent(id)}/respond`, {
+              method: 'POST',
+              body: JSON.stringify({ note }),
+            });
+            textarea.value = '';
+            textarea.placeholder = 'Response sent.';
+          } catch (err) {
+            showMsg('team-msg', err.message, 'error');
+          } finally {
+            btn.disabled = false;
+          }
+        });
+      });
+    }
+  } catch (err) {
+    container.innerHTML = `<div class="empty-state">Could not load disputes: ${err.message}</div>`;
+  }
+}
+</script>
+
+</body>
+</html>

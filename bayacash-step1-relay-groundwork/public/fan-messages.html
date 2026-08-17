@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#000000">
+<title>Messages — BayaCash</title>
+<link rel="manifest" href="/manifest.json">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+html,body{height:100%;background:#000;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#fff;}
+.wrap{max-width:720px;margin:0 auto;padding:24px 16px 0;height:100vh;display:flex;flex-direction:column;}
+.topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;gap:10px;flex-shrink:0;}
+.topbar h1{font-size:1.2rem;font-weight:800;}
+.topbar h1 span{color:#7FD1B0;}
+.topbar-links{display:flex;gap:14px;align-items:center;flex-shrink:0;}
+.topbar-links a{color:rgba(255,255,255,0.5);text-decoration:none;font-size:0.82rem;}
+
+.list-view, .thread-view{flex:1;min-height:0;display:flex;flex-direction:column;}
+.thread-view{display:none;}
+.thread-view.active{display:flex;}
+.list-view.hidden{display:none;}
+
+.convo{background:#111;border-radius:16px;padding:14px 16px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:10px;cursor:pointer;}
+.convo .name{font-weight:700;font-size:0.92rem;}
+.convo .preview{font-size:0.78rem;color:rgba(255,255,255,0.45);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:340px;}
+.unread-badge{background:#7FD1B0;color:#06231a;font-size:0.7rem;font-weight:800;padding:2px 7px;border-radius:20px;flex-shrink:0;}
+
+.empty,.loading{text-align:center;color:rgba(255,255,255,0.4);font-size:0.85rem;padding:60px 0;}
+
+.thread-header{display:flex;align-items:center;gap:10px;padding-bottom:14px;border-bottom:1px solid rgba(255,255,255,0.08);flex-shrink:0;}
+.back-btn{background:transparent;border:none;color:#fff;font-size:1.1rem;cursor:pointer;padding:4px 8px 4px 0;}
+.thread-title{font-weight:700;font-size:0.95rem;flex:1;}
+.thread-actions{display:flex;gap:8px;}
+.thread-actions button{background:transparent;border:1px solid rgba(255,255,255,0.15);color:rgba(255,255,255,0.7);font-size:0.72rem;font-weight:600;padding:6px 10px;border-radius:16px;cursor:pointer;}
+
+.thread-messages{flex:1;min-height:0;overflow-y:auto;padding:16px 0;display:flex;flex-direction:column;gap:8px;}
+.bubble{max-width:78%;padding:9px 13px;border-radius:16px;font-size:0.85rem;line-height:1.35;}
+.bubble.mine{align-self:flex-end;background:#7FD1B0;color:#06231a;border-bottom-right-radius:4px;}
+.bubble.theirs{align-self:flex-start;background:#171717;border-bottom-left-radius:4px;}
+.bubble img{max-width:100%;border-radius:10px;margin-top:6px;display:block;}
+.bubble-time{font-size:0.65rem;opacity:0.6;margin-top:4px;}
+.bubble-system{align-self:center;max-width:90%;padding:7px 14px;border-radius:12px;font-size:0.78rem;line-height:1.35;background:transparent;border:1px dashed #3a3a3a;color:#9a9a9a;text-align:center;}
+
+.blocked-note{text-align:center;font-size:0.78rem;color:rgba(255,255,255,0.45);padding:10px 0;display:none;}
+
+.input-row{display:flex;gap:8px;align-items:center;padding:12px 0 16px;flex-shrink:0;}
+.input-row input[type="text"]{flex:1;background:#111;border:1px solid rgba(255,255,255,0.1);border-radius:20px;padding:11px 15px;color:#fff;font-size:0.88rem;outline:none;}
+.input-row input[type="text"]:focus{border-color:#7FD1B0;}
+.attach-btn{background:transparent;border:1px solid rgba(255,255,255,0.15);color:#fff;width:38px;height:38px;border-radius:50%;font-size:1rem;cursor:pointer;flex-shrink:0;}
+.send-btn{background:#7FD1B0;border:none;color:#06231a;font-weight:700;font-size:0.85rem;padding:11px 16px;border-radius:20px;cursor:pointer;flex-shrink:0;}
+.send-btn:disabled{opacity:0.5;}
+
+.start-card{background:#111;border-radius:16px;padding:18px;text-align:center;margin-top:20px;}
+.start-card p{color:rgba(255,255,255,0.5);font-size:0.85rem;margin-bottom:12px;}
+.start-card button{background:#7FD1B0;border:none;color:#06231a;font-weight:700;font-size:0.85rem;padding:11px 18px;border-radius:20px;cursor:pointer;}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <div class="topbar">
+    <h1>Mess<span>ages</span></h1>
+    <div class="topbar-links">
+      <a href="/discover.html">Discover</a>
+      <a href="/fan-notifications.html">Notifications</a>
+      <a href="/fan-account.html">Account</a>
+    </div>
+  </div>
+
+  <div class="list-view" id="list-view">
+    <div id="convo-list"><div class="loading">Loading…</div></div>
+  </div>
+
+  <div class="thread-view" id="thread-view">
+    <div class="thread-header">
+      <button class="back-btn" id="back-btn">←</button>
+      <div class="thread-title" id="thread-title">—</div>
+      <div class="thread-actions">
+        <button id="block-btn">Block</button>
+        <button id="report-btn">Report</button>
+      </div>
+    </div>
+    <div class="thread-messages" id="thread-messages"></div>
+    <div class="blocked-note" id="blocked-note"></div>
+    <div class="input-row" id="input-row">
+      <button class="attach-btn" id="attach-open-btn" title="Attach image">📷</button>
+      <input type="file" id="attach-input" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+      <input type="text" id="text-input" placeholder="Message…" maxlength="2000">
+      <button class="send-btn" id="send-btn">Send</button>
+    </div>
+  </div>
+</div>
+
+<script src="/js/api-config.js"></script>
+<script>
+const API = window.BAYACASH_API_BASE;
+const token = localStorage.getItem('bayacash_fan_token');
+
+if (!token) {
+  const back = '/fan-messages.html' + window.location.search;
+  window.location.href = '/fan-login.html?return=' + encodeURIComponent(back);
+}
+
+async function api(path, opts) {
+  const res = await fetch(API + path, Object.assign({}, opts, {
+    headers: Object.assign({ 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }, (opts && opts.headers) || {}),
+  }));
+  if (res.status === 401) {
+    localStorage.removeItem('bayacash_fan_token');
+    window.location.href = '/fan-login.html?return=' + encodeURIComponent('/fan-messages.html');
+    throw new Error('Not authenticated');
+  }
+  const data = await res.json();
+  if (!res.ok || data.success === false) throw new Error(data.message || 'Something went wrong.');
+  return data;
+}
+
+function escapeHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+let currentConversationId = null;
+let currentConversation = null;
+
+// ── Conversation list ────────────────────────────────────────────────────
+async function loadConversations() {
+  const list = document.getElementById('convo-list');
+  try {
+    const data = await api('/api/messages/fan/conversations');
+    if (!data.conversations.length) {
+      list.innerHTML = '<div class="empty">No conversations yet — you can message a creator once you\'ve tipped them (see your <a href="/fan-account.html" style="color:#7FD1B0;">tip history</a> or <a href="/fan-account.html" style="color:#7FD1B0;">following list</a>).</div>';
+      return;
+    }
+    list.innerHTML = data.conversations.map(c => `
+      <div class="convo" data-id="${escapeHtml(c.id)}" onclick="openThread('${escapeHtml(c.id)}')">
+        <div style="min-width:0;">
+          <div class="name">@${escapeHtml(c.creatorUsername || 'creator')}</div>
+          <div class="preview">${c.lastMessageAt ? new Date(c.lastMessageAt).toLocaleString() : 'No messages yet'}</div>
+        </div>
+        ${c.fanUnreadCount > 0 ? `<span class="unread-badge">${c.fanUnreadCount}</span>` : ''}
+      </div>
+    `).join('');
+  } catch (err) {
+    list.innerHTML = '<div class="empty">Couldn\'t load messages — try again.</div>';
+  }
+}
+
+// ── Thread ───────────────────────────────────────────────────────────────
+function renderBubble(m) {
+  const time = new Date(m.createdAt || Date.now()).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  // 'system' messages (order placed/shipped/delivered/cancelled — see
+  // services/messaging.js#postOrderUpdate) render as a centered note, not
+  // a left/right bubble, so a fan can tell at a glance it's a platform
+  // update about their order rather than something the creator typed.
+  if (m.senderType === 'system') {
+    return '<div class="bubble-system">' + escapeHtml(m.body || '') +
+      '<div class="bubble-time">' + time + '</div></div>';
+  }
+  const mine = m.senderType === 'fan';
+  let inner = '';
+  if (m.body) inner += '<div>' + escapeHtml(m.body) + '</div>';
+  if (m.hasAttachment) {
+    inner += '<img data-attachment-id="' + escapeHtml(m.id) + '" alt="attachment" loading="lazy">';
+  }
+  inner += '<div class="bubble-time">' + time + '</div>';
+  return '<div class="bubble ' + (mine ? 'mine' : 'theirs') + '">' + inner + '</div>';
+}
+
+// Attachment bytes require an Authorization header, which a plain <img
+// src> can't send — fetch each one as a blob and hand the bubble an
+// object URL instead, same effect as an authenticated <img> without
+// putting the fan's token in a URL.
+async function hydrateAttachments(container) {
+  const imgs = container.querySelectorAll('img[data-attachment-id]');
+  for (const img of imgs) {
+    const messageId = img.dataset.attachmentId;
+    try {
+      const res = await fetch(API + '/api/messages/fan/conversations/' + currentConversationId + '/messages/' + messageId + '/attachment', {
+        headers: { Authorization: 'Bearer ' + token },
+      });
+      if (!res.ok) continue;
+      const blob = await res.blob();
+      img.src = URL.createObjectURL(blob);
+    } catch (err) { /* leave broken-image icon, non-fatal */ }
+  }
+}
+
+function updateThreadBlockedState() {
+  const note = document.getElementById('blocked-note');
+  const inputRow = document.getElementById('input-row');
+  const blockBtn = document.getElementById('block-btn');
+  if (!currentConversation) return;
+  blockBtn.textContent = currentConversation.blockedByFan ? 'Unblock' : 'Block';
+  if (currentConversation.blockedByFan) {
+    note.style.display = 'block';
+    note.textContent = 'You\'ve blocked this creator — unblock to reply.';
+    inputRow.style.display = 'none';
+  } else if (currentConversation.blockedByCreator) {
+    note.style.display = 'block';
+    note.textContent = 'This creator has blocked messages from you right now.';
+    inputRow.style.display = 'none';
+  } else {
+    note.style.display = 'none';
+    inputRow.style.display = 'flex';
+  }
+}
+
+async function openThread(conversationId) {
+  currentConversationId = conversationId;
+  document.getElementById('list-view').classList.add('hidden');
+  document.getElementById('thread-view').classList.add('active');
+  document.getElementById('thread-messages').innerHTML = '<div class="empty">Loading…</div>';
+  document.getElementById('thread-title').textContent = '—';
+  try {
+    const data = await api('/api/messages/fan/conversations/' + conversationId);
+    currentConversation = data.conversation;
+    document.getElementById('thread-title').textContent = '@' + (currentConversation.creatorUsername || 'creator');
+    const list = document.getElementById('thread-messages');
+    list.innerHTML = (data.messages || []).map(renderBubble).join('') || '<div class="empty">No messages yet.</div>';
+    list.scrollTop = list.scrollHeight;
+    hydrateAttachments(list);
+    updateThreadBlockedState();
+    await api('/api/messages/fan/conversations/' + conversationId + '/read', { method: 'POST' });
+    loadConversations();
+  } catch (err) {
+    document.getElementById('thread-messages').innerHTML = '<div class="empty">Couldn\'t load this conversation.</div>';
+  }
+}
+
+function closeThread() {
+  document.getElementById('list-view').classList.remove('hidden');
+  document.getElementById('thread-view').classList.remove('active');
+  currentConversationId = null;
+  currentConversation = null;
+  loadConversations();
+}
+document.getElementById('back-btn').addEventListener('click', closeThread);
+
+document.getElementById('block-btn').addEventListener('click', async () => {
+  if (!currentConversationId) return;
+  const action = currentConversation.blockedByFan ? 'unblock' : 'block';
+  try {
+    const data = await api('/api/messages/fan/conversations/' + currentConversationId + '/' + action, { method: 'POST' });
+    currentConversation = data.conversation;
+    updateThreadBlockedState();
+  } catch (err) { alert(err.message); }
+});
+
+document.getElementById('report-btn').addEventListener('click', async () => {
+  if (!currentConversationId) return;
+  const reason = prompt('What\'s wrong with this conversation? This is sent to BayaCash for review.');
+  if (!reason || !reason.trim()) return;
+  try {
+    await api('/api/messages/fan/conversations/' + currentConversationId + '/report', {
+      method: 'POST',
+      body: JSON.stringify({ reason: reason.trim() }),
+    });
+    alert('Reported — our team will take a look.');
+  } catch (err) { alert(err.message); }
+});
+
+async function sendThreadMessage() {
+  if (!currentConversationId) return;
+  const input = document.getElementById('text-input');
+  const fileInput = document.getElementById('attach-input');
+  const body = input.value.trim();
+  const file = fileInput.files[0];
+  if (!body && !file) return;
+  const sendBtn = document.getElementById('send-btn');
+  sendBtn.disabled = true;
+  try {
+    let attachmentBase64 = null;
+    if (file) {
+      attachmentBase64 = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error('Could not read that image.'));
+        reader.readAsDataURL(file);
+      });
+    }
+    const data = await api('/api/messages/fan/conversations/' + currentConversationId, {
+      method: 'POST',
+      body: JSON.stringify({ body, attachmentBase64 }),
+    });
+    const list = document.getElementById('thread-messages');
+    if (list.querySelector('.empty')) list.innerHTML = '';
+    list.insertAdjacentHTML('beforeend', renderBubble(data.message));
+    hydrateAttachments(list);
+    list.scrollTop = list.scrollHeight;
+    input.value = '';
+    fileInput.value = '';
+    loadConversations();
+  } catch (err) {
+    alert(err.message);
+  } finally {
+    sendBtn.disabled = false;
+  }
+}
+document.getElementById('send-btn').addEventListener('click', sendThreadMessage);
+document.getElementById('text-input').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') sendThreadMessage();
+});
+document.getElementById('attach-open-btn').addEventListener('click', () => {
+  document.getElementById('attach-input').click();
+});
+document.getElementById('attach-input').addEventListener('change', () => {
+  if (document.getElementById('attach-input').files[0]) sendThreadMessage();
+});
+
+// ── Start a conversation via ?start=username (from fan-account.html's
+// tip-history / following-list "Message" buttons) ──────────────────────
+async function maybeStartFromQuery() {
+  const username = new URLSearchParams(window.location.search).get('start');
+  if (!username) return;
+  const list = document.getElementById('convo-list');
+  list.innerHTML = '<div class="loading">Opening conversation with @' + escapeHtml(username) + '…</div>';
+  try {
+    const data = await api('/api/messages/fan/start', {
+      method: 'POST',
+      body: JSON.stringify({ creatorUsername: username }),
+    });
+    history.replaceState(null, '', '/fan-messages.html');
+    openThread(data.conversation.id);
+  } catch (err) {
+    list.innerHTML = '<div class="start-card"><p>' + escapeHtml(err.message) + '</p><button onclick="history.replaceState(null,\'\',\'/fan-messages.html\');loadConversations();">Back to messages</button></div>';
+  }
+}
+
+// ── Live push ────────────────────────────────────────────────────────────
+let eventSource = null;
+let reconnectTimer = null;
+
+async function connectStream() {
+  clearTimeout(reconnectTimer);
+  try {
+    const { ticket } = await api('/api/messages/fan/events/ticket', { method: 'POST' });
+    const es = new EventSource(API + '/api/messages/fan/events?ticket=' + encodeURIComponent(ticket));
+    eventSource = es;
+
+    es.onmessage = (evt) => {
+      let payload;
+      try { payload = JSON.parse(evt.data); } catch { return; }
+
+      if (payload.type === 'message') {
+        loadConversations();
+        if (payload.conversationId === currentConversationId) {
+          const list = document.getElementById('thread-messages');
+          if (list.querySelector('.empty')) list.innerHTML = '';
+          list.insertAdjacentHTML('beforeend', renderBubble(payload.message));
+          hydrateAttachments(list);
+          list.scrollTop = list.scrollHeight;
+          api('/api/messages/fan/conversations/' + currentConversationId + '/read', { method: 'POST' }).catch(() => {});
+        }
+      } else if (payload.type === 'blocked' && payload.conversationId === currentConversationId) {
+        currentConversation.blockedByCreator = payload.blockedByCreator;
+        updateThreadBlockedState();
+      }
+    };
+
+    es.onerror = () => {
+      es.close();
+      if (eventSource === es) eventSource = null;
+      reconnectTimer = setTimeout(connectStream, 3000);
+    };
+  } catch (err) {
+    reconnectTimer = setTimeout(connectStream, 5000);
+  }
+}
+
+loadConversations();
+maybeStartFromQuery();
+connectStream();
+</script>
+</body>
+</html>

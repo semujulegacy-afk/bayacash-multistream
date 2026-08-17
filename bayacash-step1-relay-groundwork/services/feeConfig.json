@@ -1,0 +1,111 @@
+{
+  "_comment": "Provider fee schedules. Edit these when a provider changes their rates — no code change needed.",
+  "inbound": {
+    "pawapay": {
+      "rate": 0.036,
+      "flat": 0,
+      "cap": null,
+      "currency": null,
+      "description": "PawaPay 20 African countries mobile money (3.6% blended — varies by correspondent)",
+      "source": "https://docs.pawapay.io/fees"
+    },
+    "paystack": {
+      "rate": 0.015,
+      "flat": 100,
+      "flatCurrencies": ["NGN"],
+      "flatOtherCurrencies": 0,
+      "cap": 2000,
+      "capCurrencies": ["NGN"],
+      "currency": null,
+      "description": "Paystack West/South Africa (1.5% + NGN 100, capped NGN 2000)",
+      "source": "https://paystack.com/pricing"
+    },
+    "stripe": {
+      "rate": 0.029,
+      "flat": 0,
+      "cap": null,
+      "currency": null,
+      "description": "Stripe global cards (2.9%)",
+      "source": "https://stripe.com/pricing"
+    },
+    "mercadopago": {
+      "rate": 0.0099,
+      "flat": 0,
+      "cap": null,
+      "currency": null,
+      "description": "Mercado Pago Pix (0.99%)",
+      "source": "https://www.mercadopago.com.br/costs-section"
+    },
+    "xendit": {
+      "rate": 0.025,
+      "flat": 0,
+      "cap": null,
+      "currency": null,
+      "description": "Xendit Southeast Asia local wallets & transfers (2.5%)",
+      "source": "https://www.xendit.co/en/pricing/"
+    },
+    "nowpayments": {
+      "rate": 0.015,
+      "flat": 0,
+      "cap": null,
+      "currency": null,
+      "description": "NOWPayments crypto processing fee (~1.5% multi-currency rate). BayaCash's NOWPayments account has its Outcome Wallet set to auto-convert every crypto tip into one settlement coin — that account-level setting is what triggers NOWPayments' 1.5% cross-currency rate on virtually every tip, instead of their 0.5% same-currency rate. is_fee_paid_by_user is enabled on the NOWPayments invoice, so the fan pays this fee on top of the tip amount (gross-up), same as every other rail — it is never deducted from the creator/platform split. The 12% platform split (crypto_platform_fee) and 88% creator split (crypto_creator_amount) are applied to the full outcome_amount BayaCash actually receives in the webhook handler.",
+      "source": "https://nowpayments.io/payment-tools/crypto-payment-api"
+    }
+  },
+  "outbound": {
+    "paystack": {
+      "rate": 0.005,
+      "flat": 0,
+      "cap": 2000,
+      "capCurrencies": ["NGN"],
+      "currency": null,
+      "description": "Paystack Transfer (0.5%, max NGN 2,000)",
+      "source": "https://paystack.com/pricing"
+    },
+    "pawapay": {
+      "rate": 0.01,
+      "flat": 0,
+      "cap": null,
+      "currency": null,
+      "description": "PawaPay mobile money payout — 20 African countries (~1% blended, varies by correspondent)",
+      "source": "https://docs.pawapay.io/fees"
+    },
+    "mercadopago": {
+      "rate": 0,
+      "flat": 0,
+      "cap": null,
+      "currency": null,
+      "description": "Mercado Pago Pix payout (free)",
+      "source": "https://www.mercadopago.com.br/costs-section"
+    },
+    "stripe": {
+      "rate": 0.0025,
+      "flat": 0,
+      "cap": null,
+      "currency": null,
+      "description": "Stripe instant payout (0.25%)",
+      "source": "https://stripe.com/pricing"
+    },
+    "xendit": {
+      "rate": 0.01,
+      "flat": 0,
+      "cap": null,
+      "currency": null,
+      "description": "Xendit Southeast Asia disbursement (~1%)",
+      "source": "https://www.xendit.co/en/pricing/"
+    },
+    "nowpayments": {
+      "rate": 0.01,
+      "flat": 0,
+      "cap": null,
+      "currency": null,
+      "description": "NOWPayments crypto payout fee (~1% deducted from sent amount). Creator requests withdrawal of X crypto; they receive X minus this fee. BayaCash's 12% platform share is already separated at tip time and is NOT touched here.",
+      "source": "https://nowpayments.io/payment-tools/crypto-payment-api"
+    }
+  },
+  "idVerificationFee": {
+    "amount": "2.00",
+    "description": "One-time identity verification (KYC) fee, deducted from a creator's first fiat withdrawal only. Nominal flat amount applied directly in the creator's own currency units — same convention services/referrals.js already uses for REFERRAL_REWARD_AMOUNT, not FX-converted."
+  }
+}

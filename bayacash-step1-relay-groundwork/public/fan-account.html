@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#000000">
+<title>My account — BayaCash</title>
+<link rel="manifest" href="/manifest.json">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+html,body{min-height:100%;background:#000;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#fff;}
+.wrap{max-width:720px;margin:0 auto;padding:24px 16px 90px;}
+.topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;}
+.topbar h1{font-size:1.2rem;font-weight:800;}
+.topbar h1 span{color:#7FD1B0;}
+.topbar a{color:rgba(255,255,255,0.5);text-decoration:none;font-size:0.82rem;}
+.tabs{display:flex;gap:6px;margin-bottom:18px;overflow-x:auto;}
+.tab{flex-shrink:0;padding:9px 14px;border-radius:20px;background:#111;color:rgba(255,255,255,0.55);font-size:0.8rem;font-weight:600;border:1px solid transparent;cursor:pointer;}
+.tab.active{background:rgba(127,209,176,0.14);color:#7FD1B0;border-color:rgba(127,209,176,0.35);}
+.panel{display:none;}
+.panel.active{display:block;}
+.card{background:#111;border-radius:16px;padding:16px;margin-bottom:12px;}
+.card .row{display:flex;justify-content:space-between;align-items:center;gap:10px;}
+.card .name{font-weight:700;font-size:0.92rem;}
+.card .meta{font-size:0.75rem;color:rgba(255,255,255,0.4);margin-top:3px;}
+.card .amount{font-weight:800;font-size:0.95rem;}
+.pill{font-size:0.68rem;font-weight:700;text-transform:uppercase;letter-spacing:0.03em;padding:3px 8px;border-radius:20px;}
+.pill.success{background:rgba(127,209,176,0.15);color:#7FD1B0;}
+.pill.pending{background:rgba(255,196,92,0.15);color:#FFC45C;}
+.pill.failed{background:rgba(156,59,46,0.2);color:#F4B8AC;}
+.pill.active{background:rgba(127,209,176,0.15);color:#7FD1B0;}
+.pill.canceled,.pill.cancelled{background:rgba(255,255,255,0.08);color:rgba(255,255,255,0.5);}
+.pill.past_due{background:rgba(255,196,92,0.15);color:#FFC45C;}
+.empty{text-align:center;color:rgba(255,255,255,0.4);font-size:0.85rem;padding:40px 0;}
+label{display:block;font-size:0.78rem;color:rgba(255,255,255,0.55);margin:14px 0 6px;}
+input{width:100%;background:#0c0c0c;border:1px solid rgba(255,255,255,0.1);border-radius:12px;padding:12px 14px;color:#fff;font-size:0.9rem;outline:none;}
+input:focus{border-color:#7FD1B0;}
+input:disabled{color:rgba(255,255,255,0.4);}
+button.primary{margin-top:16px;padding:12px 18px;border-radius:12px;border:none;background:#7FD1B0;color:#06231a;font-size:0.85rem;font-weight:700;cursor:pointer;}
+button.primary:disabled{opacity:0.5;}
+button.secondary{margin-top:16px;margin-left:8px;padding:12px 18px;border-radius:12px;border:1px solid rgba(255,255,255,0.15);background:transparent;color:#fff;font-size:0.85rem;font-weight:600;cursor:pointer;}
+button.small{padding:7px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.15);background:transparent;color:#fff;font-size:0.75rem;font-weight:600;cursor:pointer;}
+button.danger{background:#9C3B2E;border:none;color:#fff;}
+.error{background:rgba(156,59,46,0.15);border:1px solid rgba(156,59,46,0.4);color:#F4B8AC;padding:10px 12px;border-radius:10px;font-size:0.82rem;margin-top:14px;display:none;}
+.success{background:rgba(127,209,176,0.12);border:1px solid rgba(127,209,176,0.35);color:#B7EAD6;padding:10px 12px;border-radius:10px;font-size:0.82rem;margin-top:14px;display:none;}
+.danger-zone{margin-top:34px;border-top:1px solid rgba(255,255,255,0.08);padding-top:18px;}
+.danger-zone h2{font-size:0.9rem;color:#F4B8AC;margin-bottom:6px;}
+.danger-zone p{font-size:0.78rem;color:rgba(255,255,255,0.4);margin-bottom:4px;}
+.loading{text-align:center;color:rgba(255,255,255,0.4);font-size:0.85rem;padding:40px 0;}
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);align-items:center;justify-content:center;padding:20px;z-index:10;}
+.modal-overlay.active{display:flex;}
+.modal{background:#111;border-radius:16px;padding:20px;max-width:380px;width:100%;}
+.modal h3{font-size:1rem;margin-bottom:8px;}
+.modal p{font-size:0.82rem;color:rgba(255,255,255,0.5);margin-bottom:12px;}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <div class="topbar">
+    <h1>My <span>account</span></h1>
+    <div style="display:flex;gap:14px;align-items:center;">
+      <a href="/fan-messages.html" style="color:rgba(255,255,255,0.5);text-decoration:none;font-size:0.82rem;">Messages</a>
+      <a href="/fan-notifications.html" style="color:rgba(255,255,255,0.5);text-decoration:none;font-size:0.82rem;">Notifications</a>
+      <a href="#" id="logout-link">Log out</a>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="profile">Profile</button>
+    <button class="tab" data-tab="tips">Tip history</button>
+    <button class="tab" data-tab="following">Following</button>
+    <button class="tab" data-tab="subs">Subscriptions</button>
+    <button class="tab" data-tab="privacy">Privacy</button>
+  </div>
+
+  <div class="panel active" id="panel-profile">
+    <div class="card">
+      <label for="email">Email</label>
+      <input type="email" id="email" disabled>
+      <label for="displayName">Display name</label>
+      <input type="text" id="displayName" maxlength="40" placeholder="What creators & leaderboards see">
+      <button class="primary" id="save-profile-btn">Save changes</button>
+      <div class="error" id="profile-error"></div>
+      <div class="success" id="profile-success"></div>
+    </div>
+  </div>
+
+  <div class="panel" id="panel-tips">
+    <div id="tips-list"><div class="loading">Loading…</div></div>
+  </div>
+
+  <div class="panel" id="panel-following">
+    <div id="following-list"><div class="loading">Loading…</div></div>
+  </div>
+
+  <div class="panel" id="panel-subs">
+    <div id="subs-list"><div class="loading">Loading…</div></div>
+  </div>
+
+  <div class="panel" id="panel-privacy">
+    <div class="card">
+      <div class="name">Export your data</div>
+      <div class="meta">Download your profile, tips, and subscriptions.</div>
+      <button class="secondary" id="export-btn" style="margin-left:0;">Export my data</button>
+      <div class="error" id="export-error"></div>
+    </div>
+
+    <div class="danger-zone">
+      <h2>Delete account</h2>
+      <p>This permanently anonymizes your BayaCash fan account. Active subscriptions must be canceled first.</p>
+      <button class="primary danger" id="delete-open-btn">Delete my account</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="delete-modal">
+  <div class="modal">
+    <h3>Confirm account deletion</h3>
+    <p>Enter your password to permanently delete your account. This can't be undone.</p>
+    <input type="password" id="delete-password" placeholder="Your password">
+    <div class="error" id="delete-error"></div>
+    <div style="margin-top:16px;">
+      <button class="primary danger" id="delete-confirm-btn">Delete permanently</button>
+      <button class="secondary" id="delete-cancel-btn">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script src="/js/api-config.js"></script>
+<script>
+const API = window.BAYACASH_API_BASE;
+const token = localStorage.getItem('bayacash_fan_token');
+
+if (!token) {
+  window.location.href = '/fan-login.html';
+}
+
+function authHeaders() {
+  return { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token };
+}
+
+async function authedFetch(path, opts) {
+  const res = await fetch(API + path, Object.assign({}, opts, { headers: authHeaders() }));
+  if (res.status === 401) {
+    localStorage.removeItem('bayacash_fan_token');
+    window.location.href = '/fan-login.html';
+    throw new Error('Not authenticated');
+  }
+  return res;
+}
+
+// ── Tabs ─────────────────────────────────────────────────────────────────
+document.querySelectorAll('.tab').forEach((tab) => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById('panel-' + tab.dataset.tab).classList.add('active');
+    if (tab.dataset.tab === 'tips' && !tipsLoaded) loadTips();
+    if (tab.dataset.tab === 'following' && !followingLoaded) loadFollowing();
+    if (tab.dataset.tab === 'subs' && !subsLoaded) loadSubs();
+  });
+});
+
+document.getElementById('logout-link').addEventListener('click', (e) => {
+  e.preventDefault();
+  localStorage.removeItem('bayacash_fan_token');
+  window.location.href = '/fan-login.html';
+});
+
+// ── Profile ──────────────────────────────────────────────────────────────
+async function loadProfile() {
+  try {
+    const res = await authedFetch('/api/fans/me', { method: 'GET' });
+    const data = await res.json();
+    if (data.success) {
+      document.getElementById('email').value = data.fan.email;
+      document.getElementById('displayName').value = data.fan.displayName || '';
+    }
+  } catch (err) { /* redirected already if 401 */ }
+}
+
+document.getElementById('save-profile-btn').addEventListener('click', async () => {
+  const errorBox = document.getElementById('profile-error');
+  const successBox = document.getElementById('profile-success');
+  errorBox.style.display = 'none';
+  successBox.style.display = 'none';
+  const displayName = document.getElementById('displayName').value.trim();
+  try {
+    const res = await authedFetch('/api/fans/me', {
+      method: 'PATCH',
+      body: JSON.stringify({ displayName: displayName || null }),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      errorBox.textContent = data.message || 'Update failed.';
+      errorBox.style.display = 'block';
+      return;
+    }
+    successBox.textContent = 'Saved.';
+    successBox.style.display = 'block';
+  } catch (err) {
+    errorBox.textContent = 'Network error — please try again.';
+    errorBox.style.display = 'block';
+  }
+});
+
+// ── Tip history ──────────────────────────────────────────────────────────
+let tipsLoaded = false;
+async function loadTips() {
+  const list = document.getElementById('tips-list');
+  try {
+    const res = await authedFetch('/api/fans/me/tips', { method: 'GET' });
+    const data = await res.json();
+    tipsLoaded = true;
+    if (!data.success || !data.tips.length) {
+      list.innerHTML = '<div class="empty">No tips yet — support a creator to see it here.</div>';
+      return;
+    }
+    list.innerHTML = data.tips.map(t => `
+      <div class="card">
+        <div class="row">
+          <div>
+            <div class="name">${t.giftName ? escapeHtml(t.giftName) : 'Tip'} to @${escapeHtml(t.creator || 'creator')}</div>
+            <div class="meta">${new Date(t.createdAt).toLocaleDateString()} · ${escapeHtml(t.transactionId || '')}</div>
+          </div>
+          <div style="text-align:right;">
+            <div class="amount">${Number(t.tipAmount).toLocaleString()} ${escapeHtml(t.currency || '')}</div>
+            <span class="pill ${escapeHtml(t.status || '')}">${escapeHtml(t.status || '')}</span>
+          </div>
+        </div>
+        ${t.creator ? `<button class="small" style="margin-top:10px;" onclick="location.href='/fan-messages.html?start=${encodeURIComponent(t.creator)}'">Message</button>` : ''}
+      </div>
+    `).join('');
+  } catch (err) { /* redirected already if 401 */ }
+}
+
+// ── Following ────────────────────────────────────────────────────────────
+let followingLoaded = false;
+async function loadFollowing() {
+  const list = document.getElementById('following-list');
+  try {
+    const res = await authedFetch('/api/fans/me/following', { method: 'GET' });
+    const data = await res.json();
+    followingLoaded = true;
+    if (!data.success || !data.following.length) {
+      list.innerHTML = '<div class="empty">Not following anyone yet — find creators on <a href="/discover.html" style="color:#7FD1B0;">Discover</a>.</div>';
+      return;
+    }
+    list.innerHTML = data.following.map(f => `
+      <div class="card">
+        <div class="row">
+          <a href="/checkout.html?user=${encodeURIComponent(f.username)}" style="color:#fff;text-decoration:none;min-width:0;">
+            <div class="name">${escapeHtml(f.displayName || f.username)}</div>
+            <div class="meta">@${escapeHtml(f.username)} · following since ${new Date(f.followedAt).toLocaleDateString()}</div>
+          </a>
+        </div>
+        <div style="margin-top:10px;">
+          <button class="small" onclick="location.href='/fan-messages.html?start=${encodeURIComponent(f.username)}'">Message</button>
+          <button class="small" data-username="${escapeHtml(f.username)}" onclick="unfollow(this)" style="margin-left:8px;">Unfollow</button>
+        </div>
+      </div>
+    `).join('');
+  } catch (err) { /* redirected already if 401 */ }
+}
+
+async function unfollow(btn) {
+  const username = btn.dataset.username;
+  btn.disabled = true;
+  try {
+    const res = await authedFetch('/api/fans/me/follow/' + encodeURIComponent(username), { method: 'DELETE' });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      alert(data.message || 'Could not unfollow.');
+      btn.disabled = false;
+      return;
+    }
+    followingLoaded = false;
+    loadFollowing();
+  } catch (err) {
+    alert('Network error — please try again.');
+    btn.disabled = false;
+  }
+}
+
+// ── Subscriptions ────────────────────────────────────────────────────────
+let subsLoaded = false;
+async function loadSubs() {
+  const list = document.getElementById('subs-list');
+  try {
+    const res = await authedFetch('/api/fans/me/subscriptions', { method: 'GET' });
+    const data = await res.json();
+    subsLoaded = true;
+    if (!data.success || !data.subscriptions.length) {
+      list.innerHTML = '<div class="empty">No subscriptions yet.</div>';
+      return;
+    }
+    list.innerHTML = data.subscriptions.map(s => `
+      <div class="card">
+        <div class="row">
+          <div>
+            <div class="name">@${escapeHtml(s.creator)}</div>
+            <div class="meta">Renews ${s.currentPeriodEnd ? new Date(s.currentPeriodEnd).toLocaleDateString() : '—'}${s.cancelAtPeriodEnd ? ' · cancels at period end' : ''}</div>
+          </div>
+          <div style="text-align:right;">
+            <div class="amount">${Number(s.totalCharge).toLocaleString()} ${escapeHtml(s.currency || '')}/mo</div>
+            <span class="pill ${escapeHtml(s.status || '')}">${escapeHtml(s.status || '')}</span>
+          </div>
+        </div>
+        ${(s.status === 'active' || s.status === 'past_due') && !s.cancelAtPeriodEnd ? `
+          <button class="small" style="margin-top:10px;" data-sub-id="${escapeHtml(s.subscriptionId)}" onclick="cancelSub(this)">Cancel subscription</button>
+        ` : ''}
+      </div>
+    `).join('');
+  } catch (err) { /* redirected already if 401 */ }
+}
+
+async function cancelSub(btn) {
+  const subId = btn.dataset.subId;
+  if (!confirm('Cancel this subscription at the end of the current period?')) return;
+  btn.disabled = true;
+  btn.textContent = 'Cancelling…';
+  try {
+    const res = await authedFetch(`/api/subscriptions/${encodeURIComponent(subId)}/cancel`, { method: 'POST' });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      alert(data.message || 'Cancel failed.');
+      btn.disabled = false;
+      btn.textContent = 'Cancel subscription';
+      return;
+    }
+    subsLoaded = false;
+    loadSubs();
+  } catch (err) {
+    alert('Network error — please try again.');
+    btn.disabled = false;
+    btn.textContent = 'Cancel subscription';
+  }
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+// ── Export ───────────────────────────────────────────────────────────────
+document.getElementById('export-btn').addEventListener('click', async () => {
+  const errorBox = document.getElementById('export-error');
+  errorBox.style.display = 'none';
+  const btn = document.getElementById('export-btn');
+  btn.disabled = true;
+  btn.textContent = 'Preparing…';
+  try {
+    const res = await authedFetch('/api/fans/me/export', { method: 'GET' });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      errorBox.textContent = data.message || 'Export failed.';
+      errorBox.style.display = 'block';
+      btn.disabled = false;
+      btn.textContent = 'Export my data';
+      return;
+    }
+    const blob = new Blob([JSON.stringify(data.export, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'bayacash-my-data.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  } catch (err) {
+    errorBox.textContent = 'Network error — please try again.';
+    errorBox.style.display = 'block';
+  }
+  btn.disabled = false;
+  btn.textContent = 'Export my data';
+});
+
+// ── Delete account ───────────────────────────────────────────────────────
+const deleteModal = document.getElementById('delete-modal');
+document.getElementById('delete-open-btn').addEventListener('click', () => {
+  document.getElementById('delete-password').value = '';
+  document.getElementById('delete-error').style.display = 'none';
+  deleteModal.classList.add('active');
+});
+document.getElementById('delete-cancel-btn').addEventListener('click', () => {
+  deleteModal.classList.remove('active');
+});
+document.getElementById('delete-confirm-btn').addEventListener('click', async () => {
+  const errorBox = document.getElementById('delete-error');
+  errorBox.style.display = 'none';
+  const password = document.getElementById('delete-password').value;
+  if (!password) {
+    errorBox.textContent = 'Password is required.';
+    errorBox.style.display = 'block';
+    return;
+  }
+  const btn = document.getElementById('delete-confirm-btn');
+  btn.disabled = true;
+  btn.textContent = 'Deleting…';
+  try {
+    const res = await authedFetch('/api/fans/me/delete', {
+      method: 'POST',
+      body: JSON.stringify({ password }),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      errorBox.textContent = data.message || 'Deletion failed.';
+      errorBox.style.display = 'block';
+      btn.disabled = false;
+      btn.textContent = 'Delete permanently';
+      return;
+    }
+    localStorage.removeItem('bayacash_fan_token');
+    window.location.href = '/fan-login.html';
+  } catch (err) {
+    errorBox.textContent = 'Network error — please try again.';
+    errorBox.style.display = 'block';
+    btn.disabled = false;
+    btn.textContent = 'Delete permanently';
+  }
+});
+
+loadProfile();
+</script>
+</body>
+</html>

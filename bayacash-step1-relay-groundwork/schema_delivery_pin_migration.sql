@@ -1,0 +1,33 @@
+-- BayaCash — Delivery PIN for PHYSICAL orders (contactless proof-of-delivery)
+-- Run ONCE against an existing (already-deployed) BayaCash database.
+-- Safe to run on a fresh DB too — every statement is idempotent.
+--
+-- WHY THIS EXISTS
+-- ═══════════════════════════════════════════════════════════════════════════
+-- schema_digital_product_physical_migration.sql gave the creator a
+-- fulfillment_status they flip by hand, but nothing actually proves a
+-- package was delivered — for a boda boda rider there's no carrier API
+-- signature capture to fall back on. This is the same pattern Jumia uses
+-- across Africa for contactless proof-of-delivery: a short PIN is shown
+-- to the fan the moment their order is confirmed, and whoever is holding
+-- the phone at drop-off (creator, rider, or the creator walking it over
+-- themselves) has to get that PIN from the fan before the order can be
+-- marked delivered. No courier integration needed — it works identically
+-- whether the courier is DHL, a boda boda, or the creator on foot.
+
+-- ── digital_product_purchases: the PIN itself ──────────────────────────────
+-- Generated once, server-side (services/db.js createDigitalProductPurchase),
+-- at the same moment the fulfillment record is created — i.e. the instant
+-- the payment is confirmed, well before the creator ships anything. Only
+-- ever populated for a PHYSICAL purchase (shippingAddress present); NULL
+-- for MUSIC/MERCH/VIDEO, which have no delivery step to confirm.
+--
+-- Deliberately plain TEXT, not hashed — this is a low-stakes, single-use,
+-- short-lived shared secret shown to the fan in their own receipt email
+-- and "My purchases" view (never logged anywhere sensitive), the same
+-- trust model Jumia and similar delivery PINs use. It is NEVER returned to
+-- the creator over the API (see routes/products.js) — only compared
+-- server-side against what the creator types in — otherwise a creator
+-- could just read it off their own dashboard and the PIN would prove
+-- nothing.
+ALTER TABLE digital_product_purchases ADD COLUMN IF NOT EXISTS delivery_pin TEXT;

@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#F4F1E8">
+<title>Create your account — BayaCash</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap');
+
+  :root{
+    --paper:#F4F1E8;
+    --ink:#1C1B17;
+    --ink-soft:#5B5848;
+    --line:#D8D2BE;
+    --line-strong:#1C1B17;
+    --stamp:#1C5E4A;
+    --stamp-soft:#E3EEE8;
+    --alert:#9C3B2E;
+    --alert-soft:#F4E3DF;
+    --card:#FFFFFF;
+  }
+
+  *{box-sizing:border-box;margin:0;padding:0;}
+
+  body{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Inter',sans-serif;
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:32px 16px;
+  }
+
+  .sheet{
+    width:100%;
+    max-width:420px;
+  }
+
+  .wordmark{
+    font-family:'Space Grotesk',sans-serif;
+    font-weight:700;
+    font-size:1.5rem;
+    letter-spacing:-0.02em;
+    text-align:center;
+    margin-bottom:6px;
+  }
+
+  .wordmark span{color:var(--stamp);}
+
+  .tagline{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:0.75rem;
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+    color:var(--ink-soft);
+    text-align:center;
+    margin-bottom:32px;
+  }
+
+  .card{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:2px;
+    padding:28px 24px;
+    position:relative;
+  }
+
+  .card::before{
+    content:"";
+    position:absolute;
+    left:0; top:18px; bottom:18px;
+    width:3px;
+    background:var(--stamp);
+  }
+
+  h1{
+    font-family:'Space Grotesk',sans-serif;
+    font-weight:700;
+    font-size:1.3rem;
+    margin-bottom:4px;
+  }
+
+  .sub{
+    font-size:0.85rem;
+    color:var(--ink-soft);
+    margin-bottom:24px;
+  }
+
+  label{
+    display:block;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:0.7rem;
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+    color:var(--ink-soft);
+    margin-bottom:6px;
+  }
+
+  .field{ margin-bottom:16px; }
+  .field-hint{
+    font-size:0.72rem;
+    color:var(--ink-soft);
+    margin-top:5px;
+  }
+
+  .grid-2{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:12px;
+  }
+
+  input, select{
+    width:100%;
+    border:1px solid var(--line);
+    border-radius:2px;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Inter',sans-serif;
+    font-size:0.95rem;
+    padding:11px 12px;
+    outline:none;
+    transition:border-color .15s;
+  }
+
+  input:focus, select:focus{ border-color:var(--stamp); }
+
+  .at-prefix{
+    position:relative;
+  }
+  .at-prefix span{
+    position:absolute;
+    left:12px; top:50%;
+    transform:translateY(-50%);
+    color:var(--ink-soft);
+    font-family:'IBM Plex Mono',monospace;
+    pointer-events:none;
+  }
+  .at-prefix input{ padding-left:24px; }
+
+  button{
+    width:100%;
+    background:var(--ink);
+    color:var(--paper);
+    border:none;
+    border-radius:2px;
+    font-family:'Space Grotesk',sans-serif;
+    font-weight:700;
+    font-size:0.95rem;
+    padding:13px;
+    cursor:pointer;
+    transition:background .15s;
+    margin-top:4px;
+  }
+
+  button:hover{ background:var(--stamp); }
+  button:disabled{ opacity:0.5; cursor:default; }
+
+  .msg{
+    font-size:0.82rem;
+    padding:10px 12px;
+    border-radius:2px;
+    margin-bottom:16px;
+    display:none;
+  }
+
+  .msg.error{
+    display:block;
+    background:var(--alert-soft);
+    color:var(--alert);
+    border:1px solid var(--alert);
+  }
+
+  .msg.ok{
+    display:block;
+    background:var(--stamp-soft);
+    color:var(--stamp);
+    border:1px solid var(--stamp);
+  }
+
+  .foot{
+    text-align:center;
+    margin-top:20px;
+    font-size:0.85rem;
+    color:var(--ink-soft);
+  }
+
+  .foot a{
+    color:var(--stamp);
+    font-weight:600;
+    text-decoration:none;
+  }
+
+  .foot a:hover{ text-decoration:underline; }
+</style>
+</head>
+<body>
+
+<div class="sheet">
+  <div class="wordmark">Baya<span>Cash</span></div>
+  <div class="tagline">Creator Ledger</div>
+
+  <div class="card">
+    <form id="register-form">
+      <h1>Create your account</h1>
+      <div class="sub">Start accepting tips in minutes.</div>
+
+      <div id="msg-box" class="msg"></div>
+
+      <div class="field">
+        <label for="username">Username</label>
+        <div class="at-prefix">
+          <span>@</span>
+          <input type="text" id="username" autocomplete="username" required
+                 pattern="[a-zA-Z0-9_]{3,32}" maxlength="32"
+                 placeholder="yourname">
+        </div>
+        <div class="field-hint">3–32 characters — letters, numbers, underscores only. This is your tip link: bayacash.com/tip/yourname</div>
+      </div>
+
+      <div class="field">
+        <label for="email">Email</label>
+        <input type="email" id="email" autocomplete="email" required>
+      </div>
+
+      <div class="field">
+        <label for="password">Password</label>
+        <input type="password" id="password" autocomplete="new-password" required minlength="8" maxlength="72">
+        <div class="field-hint">At least 8 characters.</div>
+      </div>
+
+      <div class="field grid-2">
+        <div>
+          <label for="country">Country</label>
+          <select id="country" required></select>
+        </div>
+        <div>
+          <label for="currency">Payout currency</label>
+          <input type="text" id="currency" maxlength="3" readonly>
+        </div>
+      </div>
+
+      <button type="submit" id="submit-btn">Create account</button>
+    </form>
+  </div>
+
+  <div class="foot">Already have an account? <a href="/login.html">Log in</a></div>
+</div>
+
+<script>
+// Country → currency map, mirrored from services/countryCurrency.js so the
+// dropdown only ever offers countries this app can actually route a
+// payment rail for. Kept in sync manually — see that file if a new
+// country/rail is ever added.
+const COUNTRY_CURRENCY = {
+  UG:'UGX', KE:'KES', TZ:'TZS', RW:'RWF', MZ:'MZN', MW:'MWK',
+  ZM:'ZMW', ZW:'USD', GH:'GHS', SN:'XOF', CI:'XOF', TG:'XOF',
+  BJ:'XOF', CM:'XAF', CD:'CDF', CG:'XAF', GA:'XAF', AO:'AOA',
+  MG:'MGA',
+  NG:'NGN', ZA:'ZAR',
+  BR:'BRL', MX:'MXN', CO:'COP', AR:'ARS', CL:'CLP', PE:'PEN',
+  ID:'IDR', PH:'PHP', MY:'MYR', TH:'THB', VN:'VND', SG:'SGD',
+  US:'USD', GB:'GBP', CA:'CAD', AU:'AUD', EG:'EGP',
+  DE:'EUR', FR:'EUR', ES:'EUR', IT:'EUR', NL:'EUR', IE:'EUR', PT:'EUR',
+};
+
+const COUNTRY_NAMES = {
+  UG:'Uganda', KE:'Kenya', TZ:'Tanzania', RW:'Rwanda', MZ:'Mozambique', MW:'Malawi',
+  ZM:'Zambia', ZW:'Zimbabwe', GH:'Ghana', SN:'Senegal', CI:"Côte d'Ivoire", TG:'Togo',
+  BJ:'Benin', CM:'Cameroon', CD:'DR Congo', CG:'Congo', GA:'Gabon', AO:'Angola',
+  MG:'Madagascar',
+  NG:'Nigeria', ZA:'South Africa',
+  BR:'Brazil', MX:'Mexico', CO:'Colombia', AR:'Argentina', CL:'Chile', PE:'Peru',
+  ID:'Indonesia', PH:'Philippines', MY:'Malaysia', TH:'Thailand', VN:'Vietnam', SG:'Singapore',
+  US:'United States', GB:'United Kingdom', CA:'Canada', AU:'Australia', EG:'Egypt',
+  DE:'Germany', FR:'France', ES:'Spain', IT:'Italy', NL:'Netherlands', IE:'Ireland', PT:'Portugal',
+};
+
+const countrySelect = document.getElementById('country');
+const currencyInput = document.getElementById('currency');
+
+Object.keys(COUNTRY_CURRENCY).sort((a, b) => COUNTRY_NAMES[a].localeCompare(COUNTRY_NAMES[b]))
+  .forEach(code => {
+    const opt = document.createElement('option');
+    opt.value = code;
+    opt.textContent = COUNTRY_NAMES[code] + ' (' + COUNTRY_CURRENCY[code] + ')';
+    countrySelect.appendChild(opt);
+  });
+
+function syncCurrency(){
+  currencyInput.value = COUNTRY_CURRENCY[countrySelect.value] || '';
+}
+countrySelect.addEventListener('change', syncCurrency);
+syncCurrency();
+
+function showMsg(text, type){
+  const box = document.getElementById('msg-box');
+  box.textContent = text;
+  box.className = 'msg ' + type;
+}
+
+document.getElementById('register-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+
+  const username = document.getElementById('username').value.trim().toLowerCase();
+  const email    = document.getElementById('email').value.trim();
+  const password = document.getElementById('password').value;
+  const country  = countrySelect.value;
+  const currency = currencyInput.value;
+
+  if (!username || !email || !password || !country || !currency) {
+    showMsg('Please fill in every field.', 'error');
+    return;
+  }
+
+  // Carry a referral code through if this signup landed via a ?ref= link,
+  // same query param routes/auth.js's register handler already reads.
+  const ref = new URLSearchParams(window.location.search).get('ref');
+
+  const btn = document.getElementById('submit-btn');
+  btn.disabled = true;
+  btn.textContent = 'Creating account…';
+
+  try {
+    const url = '/api/auth/register' + (ref ? ('?ref=' + encodeURIComponent(ref)) : '');
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, email, password, country, currency }),
+    });
+
+    let data;
+    try { data = await res.json(); } catch (e) { data = {}; }
+
+    if (res.ok && data.success) {
+      showMsg('Account created — redirecting to log in…', 'ok');
+      setTimeout(() => { window.location.href = '/login.html'; }, 1200);
+      return;
+    }
+
+    showMsg((data && data.message) || 'Could not create your account. Please try again.', 'error');
+  } catch (err) {
+    showMsg('Could not reach the server. Check your connection and try again.', 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Create account';
+  }
+});
+
+if (localStorage.getItem('baya_auth_token')) {
+  window.location.href = '/dashboard.html';
+}
+</script>
+
+</body>
+</html>
